@@ -1,0 +1,46 @@
+<p class="lead">Firefox for Android ("Fenix") is a Kotlin app built on a stack of reusable libraries. Its source now lives in the main Firefox repository under <code>mobile/android/</code>, next to Gecko.</p>
+
+<div class="diagram">
+  <div class="layer ui">Fenix (mobile/android/fenix) — screens, navigation, settings · Jetpack Compose + Views</div>
+  <div class="layer toolkit">Android Components (mobile/android/android-components) — 100+ Gradle modules</div>
+  <div class="layer engine">GeckoView (mobile/android/geckoview) — Java/Kotlin embedding API</div>
+  <div class="layer gfx">Gecko — same C++/Rust engine as desktop, multi-process (content runs in Android isolated services)</div>
+</div>
+
+<h2>Android Components: a layered library</h2>
+<table>
+<tr><th>Layer</th><th>Purpose</th><th>Examples</th></tr>
+<tr><td><code>concept-*</code></td><td>Interfaces only, no implementation</td><td><code>concept-engine</code>, <code>concept-storage</code>, <code>concept-fetch</code></td></tr>
+<tr><td><code>browser-*</code></td><td>Implementations of the concepts</td><td><code>browser-engine-gecko</code>, <code>browser-state</code>, <code>browser-storage-sync</code></td></tr>
+<tr><td><code>feature-*</code></td><td>Combine state + UI + engine into a use case</td><td><code>feature-tabs</code>, <code>feature-downloads</code>, <code>feature-findinpage</code></td></tr>
+<tr><td><code>ui-*</code></td><td>Plain UI widgets</td><td><code>ui-icons</code>, <code>ui-colors</code></td></tr>
+<tr><td><code>support-*</code>, <code>lib-*</code></td><td>Helpers with no dependencies on the above</td><td><code>support-ktx</code>, <code>lib-state</code></td></tr>
+</table>
+<p>The dependency rule is strict: <code>concept</code> depends on nothing, <code>feature</code> depends on <code>concept</code> and not on concrete engines. Because of this, Focus (the private-browsing app) and Fenix reuse the same features, and tests can use a fake engine.</p>
+
+<h2>State: BrowserStore</h2>
+<p><code>lib-state</code> provides a Redux-style <b>Store</b>: immutable <code>State</code> data classes, <code>Action</code> sealed classes, pure <b>reducers</b>, and <b>middleware</b> for side effects. <code>BrowserStore</code> holds every tab, its URL, title, loading state, and so on. The engine's callbacks dispatch actions, and UI observes slices of the state via Kotlin Flows.</p>
+<pre><code>store.dispatch(ContentAction.UpdateUrlAction(tabId, url))
+store.flowScoped { flow -&gt;
+  flow.map { it.selectedTab?.content?.url }.distinctUntilChanged()
+      .collect { toolbar.url = it }
+}</code></pre>
+
+<h2>GeckoView</h2>
+<p>GeckoView exposes <code>GeckoRuntime</code> (one per app), <code>GeckoSession</code> (≈ one tab), and <code>GeckoView</code> (the Android <code>View</code> that displays it). Delegates (<code>NavigationDelegate</code>, <code>ProgressDelegate</code>, <code>ContentDelegate</code>, <code>PromptDelegate</code>…) are how the engine calls back into the app. A <code>GeckoResult</code> is the async return type. Internally, GeckoView passes messages between Java and Gecko over an <code>EventDispatcher</code> bridge.</p>
+
+<h2>Mobile-specific constraints</h2>
+<ul>
+  <li><b>Process death:</b> Android can kill a backgrounded app at any time. Tab state must be serialized and restored.</li>
+  <li><b>Memory pressure:</b> content processes can be killed by the OS. GeckoView reports a crash and the app reloads the tab.</li>
+  <li><b>Startup:</b> measured carefully. Lazy initialization of components, and deferring work until after the first frame.</li>
+  <li><b>Experiments and telemetry:</b> Nimbus (feature flags and experiments) and Glean (telemetry) are shared, cross-platform Rust libraries.</li>
+</ul>
+
+<div class="takeaway"><span class="tag">Takeaway for frontend architecture</span>
+<ul>
+  <li><b>Layered modules with an enforced dependency direction</b> (concept → browser → feature → app). Enforce yours with lint rules (eslint-plugin-boundaries, Nx module boundaries).</li>
+  <li><b>Unidirectional data flow with middleware for side effects</b> works the same on Android, iOS, and the web (Redux, NgRx, Pinia actions).</li>
+  <li><b>Delegates are explicit extension points.</b> They are a cleaner alternative to global events when a library must call back into an app.</li>
+  <li><b>Design for being killed.</b> Mobile web pages also get discarded in the background. Persist UI state (URL, sessionStorage, the <code>pagehide</code>/<code>visibilitychange</code> events), and support bfcache by avoiding <code>unload</code>.</li>
+</ul></div>

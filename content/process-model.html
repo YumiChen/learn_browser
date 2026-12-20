@@ -1,0 +1,74 @@
+<p class="lead">Until 2016, Firefox ran everything in one process. A slow page froze the whole browser, and one exploit could reach the entire profile. <b>Electrolysis (e10s)</b> moved web content into child processes. <b>Fission</b> (enabled by default in 2021) went further, giving each <i>site</i> its own process.</p>
+
+<h2>The processes</h2>
+<div class="diagram">
+  <div class="layer ui">Parent process — browser UI, profile and disk, permissions, navigation decisions</div>
+  <div class="row">
+    <div class="layer engine">webIsolated=https://a.com</div>
+    <div class="layer engine">webIsolated=https://b.org</div>
+    <div class="layer engine">web (file:, about: pages…)</div>
+    <div class="layer engine">privilegedabout</div>
+  </div>
+  <div class="row">
+    <div class="layer gfx">GPU process</div>
+    <div class="layer net">Socket process</div>
+    <div class="layer ipc">RDD (media decoding)</div>
+    <div class="layer ipc">Utility (audio, Windows APIs…)</div>
+    <div class="layer toolkit">Extensions</div>
+  </div>
+</div>
+
+<h2>What "site" means for Fission</h2>
+<p>A site is <b>scheme + registrable domain (eTLD+1)</b>. <code>https://mail.example.com</code> and <code>https://www.example.com</code> are the same site, so they share a process. <code>https://example.com</code> and <code>https://evil.com</code> are different sites and never share one. This is the boundary that protects against Spectre-style side-channel attacks: memory in another site's process cannot be read, however clever the JS.</p>
+<p>The consequence is <b>out-of-process iframes</b> (OOP iframes). A page at <code>a.com</code> that embeds <code>b.org</code> is drawn by two processes. Layout of the outer page reserves a box, and the inner document is painted by its own process and composited together by WebRender.</p>
+
+<h2>BrowsingContext and WindowGlobal</h2>
+<p>Because a single tab can span many processes, Gecko models the page tree with objects that exist in <i>every</i> relevant process:</p>
+<ul>
+  <li><b>BrowsingContext</b>: a "frame slot" (tab or iframe). It is synchronized across processes, holding fields like name and opener.</li>
+  <li><b>WindowGlobalParent / WindowGlobalChild</b>: one per loaded document. The parent side lives in the parent process, and the child side in whichever content process loaded the document.</li>
+  <li><b>JSWindowActors</b>: the front-end API for talking across that pair. A feature declares a <code>FooParent</code> and a <code>FooChild</code> class, and they exchange messages with <code>sendAsyncMessage</code>/<code>sendQuery</code>.</li>
+</ul>
+<pre><code>// FooChild.sys.mjs, runs in the content process next to the page
+export class FooChild extends JSWindowActorChild {
+  handleEvent(e) {
+    if (e.type == "DOMContentLoaded") {
+      this.sendAsyncMessage("Foo:PageReady", { title: this.document.title });
+    }
+  }
+}
+// FooParent.sys.mjs, runs in the parent process
+export class FooParent extends JSWindowActorParent {
+  receiveMessage(msg) {
+    if (msg.name == "Foo:PageReady") { /* update UI */ }
+  }
+}</code></pre>
+
+<h2>IPDL: typed protocols</h2>
+<p>At the C++ level, every cross-process conversation is declared in an <code>.ipdl</code> file. The IPDL compiler generates actor base classes with <code>Send*</code>/<code>Recv*</code> methods, so a message with the wrong shape is a compile error, not a runtime surprise. Messages are async by default. Synchronous messages exist but are discouraged, and reviewers push back on them.</p>
+<pre><code>// simplified
+async protocol PExample {
+  manager PContent;
+child:
+  async Configure(nsCString name, uint32_t flags);
+parent:
+  async Done(nsresult status);
+};</code></pre>
+
+<h2>Navigation is a process switch</h2>
+<p>When you click from <code>a.com</code> to <code>b.org</code>, the parent decides (in <code>DocumentLoadListener</code>) that the response belongs to a different site. It starts the network load in the parent, then hands the channel to a new or reused <code>b.org</code> content process. The tab's BrowsingContext survives, while the WindowGlobal is replaced.</p>
+
+<h2>Costs</h2>
+<ul>
+  <li><b>Memory:</b> every process has a fixed overhead. Firefox pre-launches a spare process, shares read-only data (fonts, stylesheets in shared memory), and caps the number of processes.</li>
+  <li><b>Latency:</b> anything the page needs from the parent (clipboard, permissions, storage) is an IPC round trip.</li>
+  <li><b>Complexity:</b> code that used to call <code>window.top.document</code> must now cope with a remote document it cannot touch.</li>
+</ul>
+
+<div class="takeaway"><span class="tag">Takeaway for frontend architecture</span>
+<ul>
+  <li><b>Draw boundaries by trust and by blast radius.</b> Third-party widgets in sandboxed iframes, heavy work in Workers, and error boundaries around independent regions all follow the same thinking as Fission.</li>
+  <li><b>Make cross-boundary messages typed and asynchronous.</b> A <code>postMessage</code> protocol described by a discriminated union type is your IPDL. Avoid synchronous designs (shared mutable state, <code>Atomics.wait</code>) unless you've measured the need.</li>
+  <li><b>Separate identity from instance.</b> BrowsingContext (stable slot) vs WindowGlobal (per-document) is the same idea as route vs mounted component, or session vs request. Keep state on the object with the right lifetime.</li>
+  <li><b>Budget the overhead.</b> Isolation isn't free. Pre-warming (spare process) is the equivalent of prefetching routes and pre-spawning workers.</li>
+</ul></div>

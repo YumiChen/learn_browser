@@ -1,0 +1,33 @@
+<p class="lead">Firefox for iOS (<a href="https://github.com/mozilla-mobile/firefox-ios">mozilla-mobile/firefox-ios</a>) is a Swift app. App Store rules have historically required all iOS browsers to use Apple's WebKit, so it renders pages with <b>WKWebView</b>, not Gecko. Mozilla's value comes from the UI, privacy features, and sync.</p>
+
+<div class="diagram">
+  <div class="layer ui">Firefox iOS app — UIKit + SwiftUI, coordinators for navigation</div>
+  <div class="layer toolkit">Redux-style state (actions, reducers, middlewares) · BrowserKit/ComponentLibrary Swift packages</div>
+  <div class="layer net">Application Services (Rust, via UniFFI): Sync, Logins, Places (history/bookmarks), Nimbus, Glean</div>
+  <div class="layer engine">WKWebView (WebKit, running in Apple-managed processes)</div>
+</div>
+
+<h2>Wrapping WKWebView</h2>
+<ul>
+  <li><b>Navigation decisions</b> go through <code>WKNavigationDelegate</code> (allow/cancel per request).</li>
+  <li><b>Content blocking</b> uses WebKit's declarative content rule lists, compiled from Mozilla's tracking-protection lists. This differs from Gecko, where the engine itself classifies requests.</li>
+  <li><b>User scripts</b> (<code>WKUserScript</code>) are injected into pages for features like reader mode, find in page, password autofill, and metadata extraction. They talk back via <code>WKScriptMessageHandler</code>, a postMessage-style bridge.</li>
+</ul>
+
+<h2>Application Services: share logic, not UI</h2>
+<p>Logic that must behave the same on Android, iOS, and desktop (sync encryption, logins storage, history scoring, experiments) is written once in Rust. <b>UniFFI</b> generates Kotlin and Swift bindings from an interface definition. Each platform keeps a native UI.</p>
+
+<h2>Architecture patterns in the app</h2>
+<ul>
+  <li><b>Coordinators</b> own navigation flows, so view controllers don't push each other directly.</li>
+  <li><b>Redux</b> (the in-repo <code>Redux</code> package): views dispatch actions, middleware calls services, and reducers produce new state for screens. It was introduced incrementally, screen by screen.</li>
+  <li><b>Feature flags</b> via Nimbus, so new UI can ship dark and be enabled remotely.</li>
+</ul>
+
+<div class="takeaway"><span class="tag">Takeaway for frontend architecture</span>
+<ul>
+  <li><b>When you can't control the engine, own the edges.</b> Firefox iOS adds value through injected scripts, rule lists, and native UI. On the web, you don't control the browser, so control your data layer, design system, and instrumentation.</li>
+  <li><b>Share domain logic across platforms.</b> Rust + UniFFI here. On the web, put business rules in framework-free TypeScript packages that web, React Native, and server code can all import.</li>
+  <li><b>Migrate architecture gradually.</b> Redux was adopted one screen at a time. Use the strangler-fig pattern instead of rewrites.</li>
+  <li><b>Bridges need protocols.</b> The <code>WKScriptMessageHandler</code> bridge is another typed message boundary (as with IPDL). Version it and validate the payloads.</li>
+</ul></div>

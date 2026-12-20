@@ -1,0 +1,40 @@
+<p class="lead">The DOM is where the web platform meets C++. Gecko's <code>dom/</code> directory implements nodes, events, and hundreds of Web APIs. They are exposed to JS through <b>WebIDL</b> bindings.</p>
+
+<h2>From bytes to tree: the HTML parser</h2>
+<p>Gecko's HTML5 parser (<code>parser/html/</code>) is translated from Java (the validator.nu parser) to C++. It runs <b>off the main thread</b>: tokenizing and tree building happen on a parser thread and produce a queue of tree operations. The main thread applies these ops in batches to build real DOM nodes.</p>
+<ul>
+  <li><b>Speculative parsing:</b> when a blocking <code>&lt;script&gt;</code> stops tree building, the parser keeps scanning ahead and starts loading the images, stylesheets, and scripts it finds.</li>
+  <li><b>Scripts:</b> a parser-blocking script must run before parsing continues, because it might call <code>document.write</code>. <code>defer</code> and <code>type="module"</code> run after parsing, in order. <code>async</code> runs whenever it arrives.</li>
+</ul>
+
+<h2>WebIDL bindings</h2>
+<pre><code>// dom/webidl/Example.webidl
+[Exposed=Window]
+interface Example {
+  constructor(DOMString name);
+  readonly attribute DOMString name;
+  Promise&lt;undefined&gt; load();
+};</code></pre>
+<p>Codegen (<code>dom/bindings/Codegen.py</code>) generates the glue that converts JS values to C++ types, checks arguments, and wraps C++ objects as JS objects. Implementers write a C++ class with matching method names. The JS wrapper and the C++ object are tied together and traced by both the GC and the cycle collector.</p>
+
+<h2>Nodes</h2>
+<p><code>nsINode</code> → <code>nsIContent</code> → <code>Element</code> → <code>HTMLDivElement</code>…. Child lists are linked lists (first child, next sibling), so appending is cheap, but <code>childNodes[i]</code> needs a cache. Each node stores a pointer to its <b>primary frame</b> once laid out (see <a href="layout.html">Layout</a>).</p>
+
+<h2>Events</h2>
+<p>Dispatch (<code>EventDispatcher</code>) builds the event path once, then runs capture → target → bubble. Things to know:</p>
+<ul>
+  <li><b>Input events</b> arrive from the parent process over IPC, after the compositor has hit-tested them. APZ may have consumed a scroll before the page sees anything.</li>
+  <li><b>Passive listeners</b>: if no non-passive <code>wheel</code>/<code>touch</code> listener exists, APZ scrolls without waiting for the main thread.</li>
+  <li><b>Microtask checkpoint per listener:</b> after each listener callback returns, if the stack is empty, microtasks run. So a <code>.then</code> in listener 1 runs <i>before</i> listener 2 for a real click, but not for <code>el.click()</code> from script (the stack isn't empty then).</li>
+</ul>
+
+<h2>MutationObserver &amp; custom elements</h2>
+<p>MutationObserver records are delivered as a <b>microtask</b>, which batches many mutations into one callback. Custom element reactions (<code>connectedCallback</code>…) use a separate "reaction stack" that runs when the DOM API that caused them returns. This is earlier than microtasks.</p>
+
+<div class="takeaway"><span class="tag">Takeaway for frontend architecture</span>
+<ul>
+  <li><b>Batch mutations, deliver results asynchronously.</b> MutationObserver's design (collect records, deliver once in a microtask) is the pattern Vue's scheduler and React's batching follow.</li>
+  <li><b>Don't block the parser.</b> Use <code>defer</code>/<code>type="module"</code>, inline only critical CSS, and let the preload scanner find resources by putting them in the HTML, not injecting them from JS.</li>
+  <li><b>Use passive listeners and delegation.</b> One listener at the root (like React and Solid do) is cheaper than thousands of per-node listeners.</li>
+  <li><b>Generated bindings remove whole bug classes.</b> Validate data at the boundary automatically (schema-based parsers like Zod) instead of trusting every caller.</li>
+</ul></div>

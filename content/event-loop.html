@@ -1,0 +1,57 @@
+<p class="lead">The HTML spec defines <i>what</i> an event loop does. Gecko implements it on top of XPCOM threads (see <a href="xpcom.html">XPCOM</a>). This page connects the spec's terms to Gecko's classes, and explains the parts that matter to framework authors.</p>
+
+<h2>One iteration, precisely</h2>
+<ol>
+  <li><b>Pick a task</b> from one of the task queues. The browser chooses <i>which</i> queue: Gecko's TaskController prefers input and vsync over timers, for example.</li>
+  <li>Run it to completion. Nothing interrupts JS, except that the page can be killed by the slow-script dialog.</li>
+  <li><b>Microtask checkpoint:</b> run microtasks until the queue is empty, <i>including microtasks queued by microtasks</i>. An infinite <code>.then</code> chain starves rendering.</li>
+  <li><b>Update the rendering</b>, only if this is a rendering opportunity (the refresh driver ticked and the document is visible and needs painting):
+    <ol type="a">
+      <li>resize, scroll, and media-query events,</li>
+      <li>run animations and fire their events,</li>
+      <li><b>run <code>requestAnimationFrame</code> callbacks</b>,</li>
+      <li>flush style and layout, then run <b>ResizeObserver</b> (loop limited),</li>
+      <li><b>IntersectionObserver</b> updates,</li>
+      <li>paint (build the display list → WebRender).</li>
+    </ol>
+  </li>
+  <li>If there's spare time before the next frame: run <b>requestIdleCallback</b>s with a deadline.</li>
+</ol>
+
+<h2>Gecko specifics</h2>
+<table>
+<tr><th>Concept</th><th>Gecko</th></tr>
+<tr><td>Event loop</td><td>The main thread's <code>nsThread</code> event queue, with <code>TaskController</code> priorities</td></tr>
+<tr><td>Microtask queue</td><td><code>CycleCollectedJSContext</code>. Checkpoints run via <code>nsAutoMicroTask</code>/<code>AutoEntryScript</code> when the script stack empties.</td></tr>
+<tr><td>Rendering opportunity</td><td><code>nsRefreshDriver::Tick</code>, driven by a vsync source (<code>VsyncDispatcher</code>), usually 60–120Hz</td></tr>
+<tr><td>rAF</td><td>Refresh-driver observers. In background tabs they don't run at all.</td></tr>
+<tr><td>setTimeout</td><td><code>TimeoutManager</code>: clamps nested timers to 4ms, and throttles background tabs to ≥1s (with budget-based throttling for trackers)</td></tr>
+<tr><td>Idle callbacks</td><td>Idle queue. Run when the refresh driver predicts free time before the next vsync.</td></tr>
+</table>
+
+<h2>Which async API should a scheduler use?</h2>
+<table>
+<tr><th>API</th><th>Runs</th><th>Good for</th><th>Caveat</th></tr>
+<tr><td><code>queueMicrotask</code> / <code>Promise.then</code></td><td>Before rendering, same tick</td><td>Batching state changes into one DOM update (Vue, React sync lane)</td><td>Never yields to the browser</td></tr>
+<tr><td><code>MessageChannel</code> postMessage</td><td>New task, no clamp</td><td>Yielding between chunks of work (React Scheduler)</td><td>Normal priority, may run before or after a frame</td></tr>
+<tr><td><code>setTimeout(fn, 0)</code></td><td>New task, may be clamped to ≥4ms</td><td>Fallbacks</td><td>Heavily throttled in background</td></tr>
+<tr><td><code>requestAnimationFrame</code></td><td>Just before paint</td><td>Visual updates, measuring then writing</td><td>Paused in hidden tabs</td></tr>
+<tr><td><code>requestIdleCallback</code></td><td>Idle periods</td><td>Analytics, prefetch, cleanup</td><td>May never run on a busy page. Use <code>timeout</code>.</td></tr>
+<tr><td><code>scheduler.postTask</code> / <code>scheduler.yield()</code></td><td>Prioritized tasks</td><td>User-blocking vs background work, yielding inside long loops</td><td>Check browser support. Firefox ships <code>postTask</code>.</td></tr>
+</table>
+
+<h2>Long tasks and responsiveness</h2>
+<p>Any task over 50ms is a "long task". Input that arrives during it waits, which hurts <b>INP</b> (Interaction to Next Paint). The fix is always the same: break work into chunks and yield between them, so input tasks (which Gecko prioritizes) can get in.</p>
+<pre><code>async function processAll(items) {
+  for (let i = 0; i &lt; items.length; i++) {
+    process(items[i]);
+    if (i % 100 === 0) await scheduler.yield?.() ?? new Promise(r =&gt; setTimeout(r));
+  }
+}</code></pre>
+
+<div class="takeaway"><span class="tag">Takeaway for frontend architecture</span>
+<ul>
+  <li><b>Microtasks batch, tasks yield, rAF paints.</b> Choosing between them is the core design decision of every framework scheduler. See how <a href="react.html">React</a>, <a href="vue.html">Vue</a>, <a href="angular.html">Angular</a>, and <a href="solid.html">Solid</a> choose.</li>
+  <li><b>Budget each task under ~50ms</b> (React slices at ~5ms). Profile with the Firefox Profiler (profiler.firefox.com) and look for long "Runnable" markers.</li>
+  <li><b>Background tabs are a different environment:</b> rAF stops and timers throttle. Don't base app logic on rAF or timer cadence. Listen to <code>visibilitychange</code>.</li>
+</ul></div>

@@ -14,6 +14,7 @@ document.querySelectorAll(".tabs button").forEach(btn => {
   });
 });
 
+if (document.getElementById("step")) {
 const Q = id => document.getElementById("q-" + id);
 const desc = document.getElementById("step-desc");
 
@@ -65,3 +66,4 @@ document.getElementById("real").addEventListener("click", () => {
   desc.textContent = "Ran natively in this browser. Compare the order with the stepped version.";
 });
 reset();
+}

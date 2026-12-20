@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Angular: zones, signals & zoneless — Learn Browser</title>
+<link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="../index.html">Learn&nbsp;Browser</a>
+  <nav><a href="../index.html">Home</a><a href="../index.html#frameworks">Frameworks</a><a href="../index.html#lessons">Design Lessons</a></nav>
+  <button id="theme" aria-label="Toggle dark mode">◐</button>
+</header>
+<div class="layout-deep">
+<aside class="sidebar"><h4>Firefox Desktop</h4><ul><li><a href="process-model.html">Process model: Electrolysis & Fission</a></li><li><a href="xpcom.html">XPCOM, threads & event queues</a></li><li><a href="browser-ui.html">The browser UI (front-end)</a></li><li><a href="dom.html">DOM & HTML parsing</a></li><li><a href="stylo.html">Style: Stylo (CSS engine)</a></li><li><a href="layout.html">Layout: frame tree & reflow</a></li><li><a href="webrender.html">Graphics: WebRender & APZ</a></li><li><a href="spidermonkey.html">SpiderMonkey JS engine</a></li><li><a href="necko.html">Networking: Necko</a></li></ul><h4>Firefox Mobile</h4><ul><li><a href="android.html">Android: Fenix, Android Components, GeckoView</a></li><li><a href="ios.html">iOS: Firefox on WebKit</a></li></ul><h4>Event Loop</h4><ul><li><a href="event-loop.html">The event loop in Gecko</a></li></ul><h4>Frameworks</h4><ul><li><a href="react.html">React: Fiber, lanes & Scheduler</a></li><li><a href="vue.html">Vue 3: reactivity & scheduler</a></li><li><a href="angular.html" class="current">Angular: zones, signals & zoneless</a></li><li><a href="solid.html">Solid: fine-grained reactivity</a></li></ul></aside>
+<main class="deep">
+<p class="crumb">Frameworks</p>
+<h1>Angular: zones, signals & zoneless</h1>
+<p class="lead">Angular (<a href="https://github.com/angular/angular">angular/angular</a>) compiles templates to instruction functions (Ivy) and keeps the view in sync with <b>change detection</b> (CD). The big shift in recent versions is from "check everything after any async event" (Zone.js) to "update exactly what signals say changed" (zoneless).</p>
+
+<h2>Ivy: templates as instructions</h2>
+<pre><code>// &lt;p&gt;{{ name() }}&lt;/p&gt; compiles roughly to:
+function Template(rf, ctx) {
+  if (rf &amp; RenderFlags.Create) { ɵɵelementStart(0, "p"); ɵɵtext(1); ɵɵelementEnd(); }
+  if (rf &amp; RenderFlags.Update) { ɵɵadvance(1); ɵɵtextInterpolate(ctx.name()); }
+}</code></pre>
+<p>Each component has an <b>LView</b> (an array of its nodes and binding values). The update pass compares each new binding value with the stored one, and writes to the DOM only when it differs. There's no VDOM: the template <i>is</i> the diff plan.</p>
+
+<h2>Classic: Zone.js</h2>
+<p>Zone.js patches <code>setTimeout</code>, <code>Promise</code>, <code>addEventListener</code>, XHR/fetch, and more, so Angular knows when any async callback runs inside its zone.</p>
+<pre><code>(async callback runs inside NgZone)
+  → microtask queue empties
+  → NgZone.onMicrotaskEmpty emits
+  → ApplicationRef.tick()
+  → check the whole component tree top-down (skipping clean OnPush subtrees)</code></pre>
+<ul>
+  <li><b>Default strategy:</b> every component is checked on every tick.</li>
+  <li><b>OnPush:</b> a component is checked only if an <code>@Input</code> reference changed, an event fired inside it, an <code>async</code> pipe emitted, a signal it reads changed, or <code>markForCheck()</code> was called.</li>
+  <li><b>Costs:</b> patching overhead, "why did CD run?" confusion, and third-party code (e.g., a mousemove listener) triggering app-wide checks. The fix was <code>ngZone.runOutsideAngular()</code>.</li>
+</ul>
+
+<h2>Signals</h2>
+<p><code>signal()</code>, <code>computed()</code>, <code>effect()</code>, <code>linkedSignal()</code>, and <code>resource()</code> form a reactive graph (<code>packages/core/primitives/signals</code>). When a template reads a signal, its view becomes a <b>reactive consumer</b>. A signal write marks that view for refresh, and its ancestors get a flag that says "a descendant needs checking", so CD visits the path without re-checking unrelated OnPush views.</p>
+
+<h2>Zoneless scheduling</h2>
+<p>With <code>provideZonelessChangeDetection()</code> (the default in new projects in recent versions), nothing is patched. The <code>ChangeDetectionSchedulerImpl</code> is notified by:</p>
+<ul>
+  <li>signal writes read by templates,</li>
+  <li><code>markForCheck()</code> (also called by <code>AsyncPipe</code>),</li>
+  <li>template/host listener events,</li>
+  <li>attaching or detaching views, and setting inputs with <code>ComponentRef.setInput</code>.</li>
+</ul>
+<p>It then schedules one <code>ApplicationRef.tick()</code> using a <b>race between <code>setTimeout</code> and <code>requestAnimationFrame</code></b>: whichever fires first runs CD and cancels the other. Many notifications in one task collapse into one tick, and the DOM is ready by the next frame, even in background tabs where rAF is paused.</p>
+
+<h2>Render hooks: read/write phases</h2>
+<pre><code>afterNextRender({
+  earlyRead: () =&gt; el.getBoundingClientRect(),   // read layout
+  write: (rect) =&gt; { tooltip.style.top = rect.bottom + "px"; },
+  read: () =&gt; { /* final reads */ },
+});</code></pre>
+<p>Angular runs all components' <code>earlyRead</code> callbacks, then all <code>write</code>s, then all <code>read</code>s, so layout is flushed at most a couple of times per frame instead of once per component. These hooks don't run during SSR.</p>
+
+<h2>Hydration and defer</h2>
+<p><code>@defer</code> blocks lazy-load parts of a template on triggers (viewport, idle, interaction). Incremental hydration hydrates deferred blocks only when triggered, and event replay captures clicks that happen before hydration.</p>
+
+<div class="takeaway"><span class="tag">Takeaway for frontend architecture</span>
+<ul>
+  <li><b>Implicit global triggers don't scale.</b> Zone.js "just works" but makes performance hard to reason about. Explicit notifications (signals, <code>markForCheck</code>) are more predictable.</li>
+  <li><b>Coalesce, then flush once per frame.</b> The setTimeout/rAF race is a practical pattern for any scheduler that must work in both visible and hidden tabs.</li>
+  <li><b>Phase your DOM access.</b> Read/write phases across components solve layout thrashing at the architecture level.</li>
+  <li><b>Migrate incrementally.</b> Angular supports mixing zone-based and signal-based components. Plan dual-mode periods for your own platform migrations.</li>
+</ul></div>
+
+<div class="pager"><a href="vue.html">← Vue 3: reactivity & scheduler</a><a href="solid.html">Solid: fine-grained reactivity →</a></div>
+</main>
+</div>
+<script src="../app.js"></script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+<p class="lead"><b>WebRender</b> (<code>gfx/wr/</code>, Rust, also from Servo) is Firefox's GPU renderer. Instead of painting into layers on the CPU, it treats the page like a video game scene, redrawing every frame on the GPU. <b>APZ</b> (Async Pan/Zoom) keeps scrolling and zooming smooth even when the main thread is busy.</p>
+
+<h2>Pipeline</h2>
+<div class="diagram">
+  <div class="layer engine">Content process, main thread: display list → WebRender display list (serialized)</div>
+  <div class="layer ipc">IPC → GPU process</div>
+  <div class="layer gfx">Scene builder thread: build the scene (spatial tree, clips, primitives); cache what's unchanged</div>
+  <div class="layer gfx">Frame builder: cull, pick render tasks, batch primitives into draw calls, manage texture caches</div>
+  <div class="layer gfx">Renderer thread: issue GPU commands (OpenGL / ANGLE-D3D11 / Metal via backends) or the SW-WR fallback</div>
+</div>
+
+<h2>Key ideas</h2>
+<ul>
+  <li><b>Retained scene:</b> the content process sends display lists only when content changes. Scrolling and transform/opacity animations change only properties (<i>dynamic properties</i>), not the scene.</li>
+  <li><b>Batching:</b> thousands of rectangles, glyphs, and images are drawn in a few draw calls using shaders that know about rounded corners, gradients, and so on.</li>
+  <li><b>Picture caching:</b> large, rarely changing areas (like a scrolled page) are cached as tiles, so a frame where only a spinner moves redraws just that tile. On Windows and macOS, tiles can be handed to the OS compositor directly.</li>
+  <li><b>Glyph rasterization</b> happens on CPU workers and is uploaded to a texture atlas.</li>
+  <li><b>Software WebRender</b> (SW-WR) is used when the GPU or driver is blocklisted.</li>
+</ul>
+
+<h2>APZ: off-main-thread scrolling</h2>
+<p>The parent process (or GPU process) receives raw input. APZ hit-tests it against the scrollable regions the content process reported, then updates the scroll offset itself and asks WebRender to render a new frame, <b>without asking the content main thread</b>. The page learns about the new scroll position afterwards (<code>scroll</code> events are async).</p>
+<p>APZ must wait for the main thread when:</p>
+<ul>
+  <li>the region has a non-passive <code>wheel</code>/<code>touchstart</code>/<code>touchmove</code> listener (the page might call <code>preventDefault()</code>),</li>
+  <li><code>touch-action</code> needs evaluating, or</li>
+  <li>the scroll is driven by JS (<code>scrollTo</code>, scroll-linked effects done in <code>scroll</code> handlers).</li>
+</ul>
+<p>Scroll-driven animations (<code>animation-timeline: scroll()</code>) are the modern way to link visuals to scrolling while keeping them on the compositor.</p>
+
+<h2>Off-main-thread animations</h2>
+<p>CSS animations and transitions (and Web Animations API) of <code>transform</code> and <code>opacity</code> are sent to the compositor, which drives them each vsync. A main-thread stall won't make them stutter. Animating <code>width</code>, <code>left</code>, or <code>box-shadow</code> still requires main-thread layout or paint every frame.</p>
+
+<div class="takeaway"><span class="tag">Takeaway for frontend architecture</span>
+<ul>
+  <li><b>Animate transform and opacity only.</b> Everything else ends up on the main thread.</li>
+  <li><b>Never use scroll handlers for visuals.</b> Use <code>position: sticky</code>, scroll-driven animations, and IntersectionObserver. Mark touch and wheel listeners <code>{passive: true}</code>.</li>
+  <li><b>Retain, then update properties.</b> WebRender's split between a retained scene and dynamic properties is the same idea as fine-grained reactivity: keep the structure, change the values.</li>
+  <li><b>Fewer, larger draw calls win.</b> The same applies to the DOM: one batched update beats many small ones, and to the network: fewer, larger requests (within reason).</li>
+  <li><b>Have a fallback path.</b> SW-WR exists because GPUs fail. Design progressive enhancement and degraded modes, such as reduced motion or no WebGL.</li>
+</ul></div>

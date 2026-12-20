@@ -1,0 +1,34 @@
+<p class="lead"><b>Stylo</b> is Firefox's CSS engine. It is written in Rust, came from the Servo research project, and shipped in Firefox 57 (2017). Its job is to compute styles: for every element, the final value of every CSS property. It does this <b>in parallel</b> across CPU cores.</p>
+
+<h2>Pipeline</h2>
+<ol>
+  <li><b>Parse</b> stylesheets into rules (<code>servo/components/style/</code>, using the <code>cssparser</code> and <code>selectors</code> crates).</li>
+  <li><b>Build the Stylist:</b> index all rules into hash maps by ID, class, tag, and so on, so matching an element only checks plausible rules.</li>
+  <li><b>Restyle traversal:</b> walk the dirty parts of the DOM. For each element, <b>match selectors</b> → sort declarations by the cascade (origin, layer, specificity, order) → <b>compute values</b> (resolve <code>em</code>, <code>var()</code>, inheritance).</li>
+  <li>Hand <code>ComputedStyle</code> objects to layout.</li>
+</ol>
+
+<h2>Parallelism</h2>
+<p>The traversal is a top-down tree walk distributed over a <code>rayon</code> work-stealing thread pool. A parent's style is needed before its children's, so children become new work items once the parent is done. Rust's ownership rules guarantee that threads cannot race on shared data. This is the main reason the parallel engine was practical to build in Rust and not in C++.</p>
+
+<h2>Sharing &amp; caching</h2>
+<ul>
+  <li><b>Style sharing cache:</b> siblings with the same tag, classes, and attributes often get the <i>same</i> <code>ComputedStyle</code> object, skipping matching entirely.</li>
+  <li><b>Rule tree:</b> the sequence of matched rules is stored as a path in a shared tree, so elements that match the same rules share nodes.</li>
+  <li><b>Invalidation:</b> on <code>el.classList.add("x")</code>, Stylo uses <i>invalidation maps</i> to work out which elements could be affected (the element itself, descendants, siblings via <code>+</code>/<code>~</code>, or ancestors via <code>:has()</code>). Restyle only covers those.</li>
+</ul>
+
+<h2>Restyle hints &amp; change hints</h2>
+<p>After computing a new style, Gecko compares it with the old one and produces a <b>change hint</b>: <i>repaint only</i> (color), <i>reflow</i> (width, font-size), <i>reconstruct frame</i> (display), or <i>update transform/opacity</i>, which can be handed to the compositor without repaint or reflow. This comparison is why some CSS properties are "cheap" to animate and others are not.</p>
+
+<h2>When does styling happen?</h2>
+<p>Lazily. Changing a class only <i>marks</i> elements dirty. The actual restyle happens at the next refresh-driver tick, or immediately if script asks for a style-dependent value (<code>getComputedStyle</code>, <code>offsetWidth</code>). The second case is a <b>forced style flush</b>.</p>
+
+<div class="takeaway"><span class="tag">Takeaway for frontend architecture</span>
+<ul>
+  <li><b>Prefer simple, class-based selectors.</b> Indexed rule maps make <code>.btn-primary</code> fast. Deep descendant selectors and broad <code>:has()</code> make invalidation expensive.</li>
+  <li><b>Scope your CSS.</b> Shadow DOM, CSS Modules, <code>@scope</code>, and <code>@layer</code> shrink the rule set each element is matched against, and make the cascade predictable.</li>
+  <li><b>Know the cost of each property.</b> Opacity and transform → compositor only. Color and background → repaint. Size and position → reflow. Design animations and theming around this.</li>
+  <li><b>Immutable shared data enables parallelism and caching.</b> Stylo shares computed styles because they are immutable. Immutable state in your app (structural sharing in Redux, Immer) enables cheap equality checks and memoization.</li>
+  <li><b>Use CSS custom properties for theming,</b> but avoid changing a variable on <code>:root</code> every frame: all descendants that use it must restyle.</li>
+</ul></div>

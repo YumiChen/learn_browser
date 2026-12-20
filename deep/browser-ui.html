@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The browser UI (front-end) — Learn Browser</title>
+<link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="../index.html">Learn&nbsp;Browser</a>
+  <nav><a href="../index.html">Home</a><a href="../index.html#frameworks">Frameworks</a><a href="../index.html#lessons">Design Lessons</a></nav>
+  <button id="theme" aria-label="Toggle dark mode">◐</button>
+</header>
+<div class="layout-deep">
+<aside class="sidebar"><h4>Firefox Desktop</h4><ul><li><a href="process-model.html">Process model: Electrolysis & Fission</a></li><li><a href="xpcom.html">XPCOM, threads & event queues</a></li><li><a href="browser-ui.html" class="current">The browser UI (front-end)</a></li><li><a href="dom.html">DOM & HTML parsing</a></li><li><a href="stylo.html">Style: Stylo (CSS engine)</a></li><li><a href="layout.html">Layout: frame tree & reflow</a></li><li><a href="webrender.html">Graphics: WebRender & APZ</a></li><li><a href="spidermonkey.html">SpiderMonkey JS engine</a></li><li><a href="necko.html">Networking: Necko</a></li></ul><h4>Firefox Mobile</h4><ul><li><a href="android.html">Android: Fenix, Android Components, GeckoView</a></li><li><a href="ios.html">iOS: Firefox on WebKit</a></li></ul><h4>Event Loop</h4><ul><li><a href="event-loop.html">The event loop in Gecko</a></li></ul><h4>Frameworks</h4><ul><li><a href="react.html">React: Fiber, lanes & Scheduler</a></li><li><a href="vue.html">Vue 3: reactivity & scheduler</a></li><li><a href="angular.html">Angular: zones, signals & zoneless</a></li><li><a href="solid.html">Solid: fine-grained reactivity</a></li></ul></aside>
+<main class="deep">
+<p class="crumb">Firefox Desktop</p>
+<h1>The browser UI (front-end)</h1>
+<p class="lead">The tab strip, URL bar, sidebar, settings page, and New Tab page are all <b>web technologies</b> rendered by Gecko itself: HTML, CSS, and JavaScript running with elevated ("chrome") privileges in the parent process. It is one of the largest long-lived JS front-ends in existence, which makes it a useful case study.</p>
+
+<h2>Where the code lives</h2>
+<table>
+<tr><th>Directory</th><th>Contents</th></tr>
+<tr><td><code>browser/base/content/</code></td><td><code>browser.xhtml</code>, the main window document, and its scripts</td></tr>
+<tr><td><code>browser/components/</code></td><td>Feature folders: <code>urlbar/</code>, <code>tabbrowser/</code>, <code>preferences/</code>, <code>sidebar/</code>, <code>firefoxview/</code>…</td></tr>
+<tr><td><code>browser/extensions/newtab/</code></td><td>The New Tab page, a React + Redux app</td></tr>
+<tr><td><code>toolkit/content/widgets/</code></td><td>Reusable custom elements (<code>moz-button</code>, <code>moz-toggle</code>, <code>moz-card</code>…) built with Lit</td></tr>
+<tr><td><code>browser/themes/</code>, <code>toolkit/themes/</code></td><td>CSS, including design tokens (<code>--color-accent-primary</code>, <code>--space-medium</code>…)</td></tr>
+</table>
+
+<h2>Modules</h2>
+<p>Front-end logic is split into ES modules named <code>*.sys.mjs</code>. These are <b>singletons per process</b>, loaded with <code>ChromeUtils.importESModule</code> and often lazily:</p>
+<pre><code>const lazy = {};
+ChromeUtils.defineESModuleGetters(lazy, {
+  PlacesUtils: "resource://gre/modules/PlacesUtils.sys.mjs",
+});
+// lazy.PlacesUtils is only loaded the first time it's touched</code></pre>
+<p>Lazy loading is one of the main startup-performance tools. A module not needed for the first paint must not be imported eagerly.</p>
+
+<h2>Components: custom elements + Lit</h2>
+<p>New UI uses the <b>reusable components</b> library (a.k.a. the design system), documented in Storybook. Components are Lit elements with Shadow DOM, styled only through design tokens:</p>
+<pre><code>class MozExample extends MozLitElement {
+  static properties = { label: { type: String } };
+  render() {
+    return html`&lt;link rel="stylesheet" href="chrome://global/content/elements/moz-example.css"&gt;
+      &lt;button&gt;${this.label}&lt;/button&gt;`;
+  }
+}
+customElements.define("moz-example", MozExample);</code></pre>
+
+<h2>Localization: Fluent</h2>
+<p>Strings are never hardcoded. Markup carries <code>data-l10n-id</code>, and Fluent (<code>.ftl</code> files) fills in text asynchronously, with full support for plurals and gender. Changing a string's meaning requires a <i>new ID</i>, so translators know to redo it.</p>
+
+<h2>Talking to content</h2>
+<p>The UI never touches a web page's DOM directly (it lives in another process). It goes through JSWindowActors (see <a href="process-model.html">Process model</a>).</p>
+
+<h2>Testing</h2>
+<ul>
+<li><b>Mochitest browser-chrome</b>: drives the real browser window.</li>
+<li><b>xpcshell</b>: tests modules without a window.</li>
+<li><b>Jest / Storybook</b>: for parts like New Tab and reusable components.</li>
+</ul>
+
+<div class="takeaway"><span class="tag">Takeaway for frontend architecture</span>
+<ul>
+  <li><b>Design tokens are an API.</b> Firefox forbids raw colors in components and lints for it. Token layers (base → semantic → component) let themes, high-contrast modes, and dark mode work without touching components.</li>
+  <li><b>Web Components work well for shared primitives.</b> They are framework-agnostic, encapsulated, and long-lived. Firefox mixes them with React (New Tab) without trouble.</li>
+  <li><b>Lazy-load everything not needed for first paint.</b> The <code>lazy</code> getter pattern is the same as dynamic <code>import()</code> with route-based splitting.</li>
+  <li><b>Treat strings as data with stable IDs.</b> Fluent-style message IDs and an "IDs are immutable" rule avoid stale translations.</li>
+  <li><b>Organize by feature, not by file type.</b> <code>browser/components/urlbar/</code> holds its own modules, CSS, tests, and docs.</li>
+</ul></div>
+
+<div class="pager"><a href="xpcom.html">← XPCOM, threads & event queues</a><a href="dom.html">DOM & HTML parsing →</a></div>
+</main>
+</div>
+<script src="../app.js"></script>
+</body>
+</html>

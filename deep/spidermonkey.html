@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpiderMonkey JS engine — Learn Browser</title>
+<link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="../index.html">Learn&nbsp;Browser</a>
+  <nav><a href="../index.html">Home</a><a href="../index.html#frameworks">Frameworks</a><a href="../index.html#lessons">Design Lessons</a></nav>
+  <button id="theme" aria-label="Toggle dark mode">◐</button>
+</header>
+<div class="layout-deep">
+<aside class="sidebar"><h4>Firefox Desktop</h4><ul><li><a href="process-model.html">Process model: Electrolysis & Fission</a></li><li><a href="xpcom.html">XPCOM, threads & event queues</a></li><li><a href="browser-ui.html">The browser UI (front-end)</a></li><li><a href="dom.html">DOM & HTML parsing</a></li><li><a href="stylo.html">Style: Stylo (CSS engine)</a></li><li><a href="layout.html">Layout: frame tree & reflow</a></li><li><a href="webrender.html">Graphics: WebRender & APZ</a></li><li><a href="spidermonkey.html" class="current">SpiderMonkey JS engine</a></li><li><a href="necko.html">Networking: Necko</a></li></ul><h4>Firefox Mobile</h4><ul><li><a href="android.html">Android: Fenix, Android Components, GeckoView</a></li><li><a href="ios.html">iOS: Firefox on WebKit</a></li></ul><h4>Event Loop</h4><ul><li><a href="event-loop.html">The event loop in Gecko</a></li></ul><h4>Frameworks</h4><ul><li><a href="react.html">React: Fiber, lanes & Scheduler</a></li><li><a href="vue.html">Vue 3: reactivity & scheduler</a></li><li><a href="angular.html">Angular: zones, signals & zoneless</a></li><li><a href="solid.html">Solid: fine-grained reactivity</a></li></ul></aside>
+<main class="deep">
+<p class="crumb">Firefox Desktop</p>
+<h1>SpiderMonkey JS engine</h1>
+<p class="lead"><b>SpiderMonkey</b> (<code>js/src/</code>) was the first JavaScript engine ever (written by Brendan Eich in 1995). It runs page JS, the browser's own front-end JS, and WebAssembly.</p>
+
+<h2>Execution tiers</h2>
+<div class="diagram">
+  <div class="layer xpcom">Parser → Stencil (compiled bytecode, cacheable &amp; shareable)</div>
+  <div class="layer engine">Interpreter — starts immediately</div>
+  <div class="layer engine">Baseline Interpreter — collects type info into Inline Caches (ICs)</div>
+  <div class="layer engine">Baseline Compiler — quick machine code that still uses ICs</div>
+  <div class="layer gfx">WarpMonkey (Ion) — optimizing JIT, builds MIR from IC data (CacheIR), inlines, eliminates checks</div>
+</div>
+<p>Hot functions move up the tiers. If an optimized function's assumptions break (a number becomes a string, an object's shape changes), it <b>bails out</b> to Baseline and may be recompiled later.</p>
+
+<h2>Shapes and inline caches</h2>
+<p>Objects with the same properties added in the same order share a <b>shape</b> (hidden class). Property access stores "for shape S, the value is at slot 3" in an IC stub (described in <b>CacheIR</b>). A call site that always sees one shape is <i>monomorphic</i> and fast. One that sees many is <i>megamorphic</i> and slower.</p>
+<pre><code>// Monomorphic: every point has the same shape
+const p = { x: 1, y: 2 };
+// Different shapes from the same constructor: avoid
+function make(a) { const o = {}; if (a) o.y = 1; o.x = 2; return o; }</code></pre>
+
+<h2>Lazy parsing</h2>
+<p>Inner functions are only <i>syntax-checked</i> at first. Full compilation happens when they're first called. The bytecode and metadata (<b>Stencil</b>) can be cached on disk and shared across processes, which helps startup.</p>
+
+<h2>Garbage collection</h2>
+<ul>
+  <li><b>Generational:</b> new objects go into a nursery, collected by fast <i>minor GCs</i>. Survivors move to the tenured heap.</li>
+  <li><b>Incremental:</b> major GCs are sliced into short pieces (often scheduled in idle time) to avoid long pauses.</li>
+  <li><b>Compacting</b> to reduce fragmentation, and <b>zones</b> (roughly per tab or site) so GC can collect one zone at a time.</li>
+</ul>
+
+<h2>Promises and microtasks</h2>
+<p>SpiderMonkey implements Promises, but it <b>doesn't own the job queue</b>. The embedder does. Gecko's <code>CycleCollectedJSContext</code> holds the microtask queue and performs a microtask checkpoint whenever the JS stack empties, as the HTML spec requires (see <a href="event-loop.html">Event loop</a>).</p>
+
+<h2>WebAssembly</h2>
+<p>Wasm uses two compilers: <b>Baseline</b> (fast to compile, starts quickly) and <b>Ion</b> (optimized, compiled in the background). Code is tiered up as soon as the Ion version is ready.</p>
+
+<div class="takeaway"><span class="tag">Takeaway for frontend architecture</span>
+<ul>
+  <li><b>Keep data shapes consistent.</b> Create objects with all fields in a fixed order (constructors, factories, TypeScript types). Frameworks do this internally: React's Fiber nodes all have the same fields for exactly this reason.</li>
+  <li><b>Allocation isn't free.</b> Short-lived objects are cheap thanks to the nursery, but huge long-lived caches cost major GC time. Bound your caches (LRU) and avoid retaining detached DOM.</li>
+  <li><b>Ship less JS.</b> Parse and compile cost scales with bytes, even with lazy parsing. Code splitting and tree-shaking help more than micro-optimizations.</li>
+  <li><b>Don't fight the JIT.</b> Avoid <code>delete obj.prop</code>, changing prototypes, and functions that take many different types in hot paths.</li>
+  <li><b>Tiered strategies work.</b> Start cheap, optimize what proves hot. This applies to rendering too: render a skeleton fast, then hydrate or enhance progressively.</li>
+</ul></div>
+
+<div class="pager"><a href="webrender.html">← Graphics: WebRender & APZ</a><a href="necko.html">Networking: Necko →</a></div>
+</main>
+</div>
+<script src="../app.js"></script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+<p class="lead">React (<a href="https://github.com/facebook/react">facebook/react</a>) re-runs component functions to produce a new element tree, diffs it, and applies the difference. Its distinctive feature is a <b>scheduler</b> that can split rendering work across tasks and interrupt it for more urgent updates.</p>
+
+<h2>Packages that matter</h2>
+<table>
+<tr><th>Package</th><th>Role</th></tr>
+<tr><td><code>react</code></td><td>Public API: hooks dispatcher, <code>createElement</code>/JSX runtime</td></tr>
+<tr><td><code>react-reconciler</code></td><td>Fiber: work loop, lanes, hooks implementation, commit</td></tr>
+<tr><td><code>react-dom</code></td><td>The host config for the DOM, plus event system and hydration</td></tr>
+<tr><td><code>scheduler</code></td><td>A cooperative task scheduler (priority queue + MessageChannel)</td></tr>
+<tr><td><code>babel-plugin-react-compiler</code></td><td>Build-time auto-memoization</td></tr>
+</table>
+
+<h2>Fiber</h2>
+<p>Each component instance or host element is a <b>Fiber</b>: a plain object with <code>child</code>, <code>sibling</code>, and <code>return</code> pointers. The tree can be walked iteratively, so the walk can stop after any unit of work. React keeps two trees, <b>current</b> (on screen) and <b>work-in-progress</b>, linked by <code>alternate</code> (double buffering).</p>
+
+<h2>Two phases</h2>
+<ol>
+  <li><b>Render phase</b> (<code>beginWork</code>/<code>completeWork</code>): call components, diff children, mark fibers with effect flags. It is <i>pure and interruptible</i>, and it may run more than once. That's why StrictMode double-invokes components.</li>
+  <li><b>Commit phase</b>: synchronous and uninterruptible.
+    <ol type="a">
+      <li><i>before mutation</i> (getSnapshotBeforeUpdate),</li>
+      <li><i>mutation</i>: DOM inserts, updates, and deletes; ref detach,</li>
+      <li>swap <code>current</code>,</li>
+      <li><i>layout</i>: <code>useLayoutEffect</code>, <code>componentDidMount/Update</code>, ref attach. This runs before the browser paints.</li>
+    </ol>
+    Then <b>passive effects</b> (<code>useEffect</code>) are scheduled to run later.</li>
+</ol>
+
+<h2>Lanes: priorities as bitmasks</h2>
+<table>
+<tr><th>Lane</th><th>Source</th><th>Scheduled via</th></tr>
+<tr><td><code>SyncLane</code></td><td>Discrete events: click, keydown, input</td><td>Microtask (<code>scheduleMicrotask</code>), flushed before the event's task ends</td></tr>
+<tr><td><code>InputContinuousLane</code></td><td>pointermove, scroll, wheel</td><td>Scheduler, UserBlocking priority</td></tr>
+<tr><td><code>DefaultLane</code></td><td>Updates outside events (fetch callbacks, timers)</td><td>Scheduler, Normal priority</td></tr>
+<tr><td><code>TransitionLanes</code></td><td><code>startTransition</code>, <code>useDeferredValue</code></td><td>Scheduler, interruptible, yields every ~5ms</td></tr>
+<tr><td><code>IdleLane</code>, <code>OffscreenLane</code></td><td>Hidden <code>&lt;Activity&gt;</code> trees, prerendering</td><td>Lowest priority</td></tr>
+</table>
+<p>Because lanes are bits, React can batch all updates of one lane together, and when a higher-priority lane arrives during a transition render, it throws away the work-in-progress and restarts.</p>
+
+<h2>The Scheduler and the event loop</h2>
+<pre><code>// simplified from packages/scheduler
+const channel = new MessageChannel();
+channel.port1.onmessage = performWorkUntilDeadline;
+function performWorkUntilDeadline() {
+  const start = now();
+  let hasMore = flushWork(start);        // runs tasks while !shouldYield()
+  if (hasMore) channel.port2.postMessage(null);   // continue in a new task
+}
+function shouldYieldToHost() { return now() - start &gt;= 5; }  // frameInterval</code></pre>
+<p>Why MessageChannel? It creates a <b>task</b>, not a microtask, so the browser can paint and handle input between chunks. Unlike <code>setTimeout(0)</code>, it isn't clamped to 4ms. Inside each chunk, React's <code>workLoopConcurrent</code> checks <code>shouldYield()</code> between fibers.</p>
+
+<h2>Effects timing, concretely</h2>
+<pre><code>button.onclick → setCount(1)
+  → SyncLane, microtask scheduled
+event handler returns → microtask: render + commit
+  → DOM updated, useLayoutEffect runs (before paint)
+browser paints
+  → useEffect runs later (Scheduler task) …
+  … unless another discrete update arrives first: pending passive effects are flushed synchronously before it.</code></pre>
+
+<h2>Events</h2>
+<p>React 17+ attaches listeners to the <b>root container</b>, one per event type, for both capture and bubble. On dispatch, it collects handlers by walking the fiber tree from the target and assigns a lane based on the native event type (<code>getEventPriority</code>).</p>
+
+<h2>Concurrency features</h2>
+<ul>
+  <li><b>Suspense:</b> a component that throws a promise (or calls <code>use(promise)</code>) suspends, and the nearest boundary shows a fallback.</li>
+  <li><b>Transitions:</b> keep the old UI interactive while the new one renders in the background.</li>
+  <li><b>Streaming SSR + selective hydration:</b> hydrate the parts of the page the user interacts with first.</li>
+  <li><b>React Compiler:</b> automatically memoizes values and JSX, so fewer subtrees re-render when parents update.</li>
+</ul>
+
+<div class="takeaway"><span class="tag">Takeaway for frontend architecture</span>
+<ul>
+  <li><b>Pure render enables scheduling.</b> React can pause, restart, and discard renders only because render is side-effect free. Keep side effects in effects, event handlers, or the data layer.</li>
+  <li><b>Use transitions for expensive non-urgent updates</b> (filtering big lists, switching tabs), so typing stays responsive.</li>
+  <li><b>useLayoutEffect blocks paint.</b> Use it only to measure layout and synchronously fix it up. Everything else belongs in useEffect.</li>
+  <li><b>The coarse-grained model needs memoization discipline</b> (or the Compiler). Put state close to where it's used, and split context by update frequency.</li>
+</ul></div>

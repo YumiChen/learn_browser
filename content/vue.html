@@ -1,0 +1,59 @@
+<p class="lead">Vue 3 (<a href="https://github.com/vuejs/core">vuejs/core</a>) combines <b>fine-grained reactive tracking</b> to decide <i>which components</i> update with a <b>compiler-optimized virtual DOM</b> to decide <i>how</i> each one updates. All DOM work is batched into a single microtask.</p>
+
+<h2>Packages</h2>
+<table>
+<tr><th>Package</th><th>Role</th></tr>
+<tr><td><code>@vue/reactivity</code></td><td><code>reactive</code> (Proxy), <code>ref</code>, <code>computed</code>, <code>effect</code>. Usable without Vue.</td></tr>
+<tr><td><code>@vue/runtime-core</code></td><td>Components, VDOM patching, <b>scheduler</b>, lifecycle</td></tr>
+<tr><td><code>@vue/runtime-dom</code></td><td>DOM node ops and prop/event patching</td></tr>
+<tr><td><code>@vue/compiler-*</code></td><td>Template → render function, with static hoisting and patch flags</td></tr>
+</table>
+
+<h2>Reactivity: track and trigger</h2>
+<pre><code>const state = reactive({ count: 0 });
+// Proxy get trap → track(target, 'count'): record the active effect as a subscriber
+// Proxy set trap → trigger(target, 'count'): notify subscribers</code></pre>
+<p>Each component's render is wrapped in a <code>ReactiveEffect</code>. During render, every reactive read subscribes that effect. Later, a write triggers only the effects (and thus components) that actually read that key. Since 3.4/3.5, the reactivity system uses version counters and doubly-linked dependency lists, making <code>computed</code> lazy and cheap to re-check.</p>
+
+<h2>The scheduler (<code>runtime-core/src/scheduler.ts</code>)</h2>
+<p>A trigger doesn't re-render immediately. The component's effect has a scheduler that calls <code>queueJob(instance.update)</code>:</p>
+<pre><code>function queueJob(job) {
+  if (!(job.flags &amp; QUEUED)) {          // dedupe: 100 writes → 1 render
+    insert job into queue sorted by job.id   // parent id &lt; child id
+    queueFlush();
+  }
+}
+function queueFlush() {
+  if (!currentFlushPromise)
+    currentFlushPromise = resolvedPromise.then(flushJobs);   // microtask!
+}</code></pre>
+<p><code>flushJobs</code> runs in this order:</p>
+<ol>
+  <li><b>pre jobs</b>: watchers with <code>flush: 'pre'</code> (the default), so they see new state before the DOM changes,</li>
+  <li><b>component updates</b>, parents first (sorted by id), so a child removed by its parent is never updated pointlessly,</li>
+  <li><b>post-flush callbacks</b>: <code>onMounted</code>, <code>onUpdated</code>, <code>flush: 'post'</code> watchers, template ref updates.</li>
+</ol>
+<p><code>nextTick()</code> simply returns <code>currentFlushPromise</code>. That's why <code>await nextTick()</code> gives you the patched DOM.</p>
+
+<h2>Event-loop consequences</h2>
+<ul>
+  <li>All updates within one task are batched, including those from promises (their callbacks run as microtasks before Vue's flush, as long as they were queued first).</li>
+  <li>The DOM is updated <b>before the browser renders</b> (microtasks drain before rendering), so you never see an intermediate state.</li>
+  <li>Vue never yields mid-update. A huge component tree updates in one long task. The answer is smaller reactive scopes, <code>v-memo</code>, <code>shallowRef</code>, and virtualization.</li>
+</ul>
+
+<h2>Compiler-informed VDOM</h2>
+<ul>
+  <li><b>Static hoisting:</b> nodes with no bindings are created once and reused.</li>
+  <li><b>Patch flags:</b> <code>&lt;div :class="c"&gt;</code> is compiled with a CLASS flag, so the patch step only compares the class.</li>
+  <li><b>Block tree:</b> dynamic descendants are collected into a flat array, so diffing skips static structure entirely.</li>
+  <li><b>Vapor mode</b> (opt-in): compiles templates to direct DOM operations + effects, with no VDOM, similar to Solid.</li>
+</ul>
+
+<div class="takeaway"><span class="tag">Takeaway for frontend architecture</span>
+<ul>
+  <li><b>Dedupe and sort your work queue.</b> "100 writes → 1 render, parents before children" is useful anywhere: batching API saves, recomputing derived data.</li>
+  <li><b>Pre/post phases avoid inconsistent reads.</b> Run logic that depends on state <i>before</i> DOM patch, and logic that measures the DOM <i>after</i>.</li>
+  <li><b>Let the compiler do the work.</b> Templates are constrained, which makes them analyzable. Constraints in your own DSLs (config, schemas) buy optimization opportunities.</li>
+  <li><b>Use shallow reactivity for large data</b> (<code>shallowRef</code>, <code>markRaw</code>) so the Proxy doesn't wrap thousands of nested objects.</li>
+</ul></div>

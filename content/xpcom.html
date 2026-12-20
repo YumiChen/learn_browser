@@ -1,0 +1,50 @@
+<p class="lead"><b>XPCOM</b> (Cross-Platform Component Object Model) is Gecko's foundation. It provides reference-counted interfaces, a component registry, strings, and the thread and event-queue machinery that the event loop is built on.</p>
+
+<h2>Interfaces and components</h2>
+<p>Interfaces are declared in <b>XPIDL</b> (<code>.idl</code> files). The build generates C++ headers, Rust bindings, and JS reflection, so one interface can be implemented in C++ or JS and called from any of them.</p>
+<pre><code>[scriptable, uuid(...)]
+interface nsIExampleService : nsISupports {
+  readonly attribute AString name;
+  void doThing(in unsigned long count);
+};</code></pre>
+<p>Components are registered in <code>components.conf</code> files and looked up by contract ID (<code>"@mozilla.org/example;1"</code>). Front-end code usually reaches them through <code>Services.*</code> getters (<code>Services.prefs</code>, <code>Services.obs</code>…).</p>
+<p>Today, a lot of new code avoids XPCOM: DOM APIs use WebIDL, and plain C++ classes are preferred where cross-language calls aren't needed. XPCOM remains the glue for services, observers, and threading.</p>
+
+<h2>Memory: refcounting + cycle collection</h2>
+<ul>
+  <li><code>RefPtr&lt;T&gt;</code> / <code>nsCOMPtr&lt;T&gt;</code> manage reference counts.</li>
+  <li>DOM nodes and JS objects form <b>cycles</b> (a node holds a JS listener that closes over the node). The <b>cycle collector</b> periodically finds garbage cycles that span C++ and JS heaps, working with SpiderMonkey's GC.</li>
+</ul>
+
+<h2>Threads and event targets</h2>
+<p>Every thread owns an event queue. Work is posted as a <code>Runnable</code>:</p>
+<pre><code>NS_DispatchToMainThread(NS_NewRunnableFunction("Example::Done",
+  [self = RefPtr{this}] { self-&gt;OnDone(); }));</code></pre>
+<ul>
+  <li><b>Main thread:</b> DOM, JS, style flushes, layout. It is the only thread most web APIs touch.</li>
+  <li><b>Background task queues</b> (<code>NS_DispatchBackgroundTask</code>): a shared pool for I/O and CPU work.</li>
+  <li><b>Stylo's rayon pool:</b> parallel style computation (Rust).</li>
+  <li><b>Renderer and compositor threads:</b> WebRender scene building and rendering.</li>
+</ul>
+
+<h2>Prioritized main-thread queues</h2>
+<p>The main thread isn't a single FIFO. <code>PrioritizedEventQueue</code> keeps several queues and picks between them:</p>
+<table>
+<tr><th>Priority</th><th>Examples</th></tr>
+<tr><td>Control / Vsync</td><td>Refresh-driver ticks, so rendering isn't starved</td></tr>
+<tr><td>Input (high)</td><td>Keyboard and mouse events, boosted while the user is interacting</td></tr>
+<tr><td>MediumHigh / Normal</td><td>Most tasks: timers, network callbacks, postMessage</td></tr>
+<tr><td>Idle</td><td><code>requestIdleCallback</code>, GC and CC slices, deferred work</td></tr>
+</table>
+<p>Inside a content process, the <b>TaskController</b> unifies these queues and can also <i>deprioritize</i> background tabs, so their timers are throttled and they never get input priority.</p>
+
+<h2>Observer service</h2>
+<p><code>Services.obs</code> is a global pub/sub bus with string topics (<code>"quit-application"</code>, <code>"http-on-modify-request"</code>). It is easy to use and hard to trace, a lesson many app-wide event buses teach.</p>
+
+<div class="takeaway"><span class="tag">Takeaway for frontend architecture</span>
+<ul>
+  <li><b>Interface definitions generate bindings.</b> XPIDL and WebIDL work like OpenAPI, GraphQL schemas, or tRPC: one source of truth, generated types on every side.</li>
+  <li><b>Not all tasks are equal.</b> Gecko schedules input above timers, and idle work last. Bring that to your app with <code>scheduler.postTask({priority})</code>, <code>scheduler.yield()</code>, and deferring analytics and prefetch until idle.</li>
+  <li><b>Global event buses don't scale.</b> Gecko still carries the observer service, but new code prefers explicit actors and direct calls. Prefer explicit dependencies over string-topic pub/sub in your app too.</li>
+  <li><b>Watch for cycles across systems.</b> Listeners closing over DOM nodes cause leaks in your app as well. Use <code>AbortController</code> signals to tear down listeners on unmount.</li>
+</ul></div>

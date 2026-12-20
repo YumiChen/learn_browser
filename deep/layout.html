@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Layout: frame tree & reflow — Learn Browser</title>
+<link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="../index.html">Learn&nbsp;Browser</a>
+  <nav><a href="../index.html">Home</a><a href="../index.html#frameworks">Frameworks</a><a href="../index.html#lessons">Design Lessons</a></nav>
+  <button id="theme" aria-label="Toggle dark mode">◐</button>
+</header>
+<div class="layout-deep">
+<aside class="sidebar"><h4>Firefox Desktop</h4><ul><li><a href="process-model.html">Process model: Electrolysis & Fission</a></li><li><a href="xpcom.html">XPCOM, threads & event queues</a></li><li><a href="browser-ui.html">The browser UI (front-end)</a></li><li><a href="dom.html">DOM & HTML parsing</a></li><li><a href="stylo.html">Style: Stylo (CSS engine)</a></li><li><a href="layout.html" class="current">Layout: frame tree & reflow</a></li><li><a href="webrender.html">Graphics: WebRender & APZ</a></li><li><a href="spidermonkey.html">SpiderMonkey JS engine</a></li><li><a href="necko.html">Networking: Necko</a></li></ul><h4>Firefox Mobile</h4><ul><li><a href="android.html">Android: Fenix, Android Components, GeckoView</a></li><li><a href="ios.html">iOS: Firefox on WebKit</a></li></ul><h4>Event Loop</h4><ul><li><a href="event-loop.html">The event loop in Gecko</a></li></ul><h4>Frameworks</h4><ul><li><a href="react.html">React: Fiber, lanes & Scheduler</a></li><li><a href="vue.html">Vue 3: reactivity & scheduler</a></li><li><a href="angular.html">Angular: zones, signals & zoneless</a></li><li><a href="solid.html">Solid: fine-grained reactivity</a></li></ul></aside>
+<main class="deep">
+<p class="crumb">Firefox Desktop</p>
+<h1>Layout: frame tree & reflow</h1>
+<p class="lead">Layout turns styled DOM into geometry. In Gecko, this is done by the <b>frame tree</b> (<code>layout/</code>), a second tree of <code>nsIFrame</code> objects that sits alongside the DOM and stores boxes, positions, and line breaks.</p>
+
+<h2>DOM tree vs frame tree</h2>
+<table>
+<tr><th>DOM</th><th>Frame tree</th></tr>
+<tr><td>One node per element/text</td><td>Zero, one, or many frames per node</td></tr>
+<tr><td><code>display:none</code> element still exists</td><td>No frame at all</td></tr>
+<tr><td>A <code>&lt;p&gt;</code> that wraps across columns</td><td>Several "continuation" frames</td></tr>
+<tr><td><code>::before</code> is not a DOM node</td><td>Gets its own frame</td></tr>
+</table>
+<p>Frames are built by <code>nsCSSFrameConstructor</code> based on the computed <code>display</code>: <code>nsBlockFrame</code>, <code>nsFlexContainerFrame</code>, <code>nsGridContainerFrame</code>, <code>nsTextFrame</code>, <code>nsTableFrame</code>…. Changing <code>display</code> means destroying and rebuilding frames, the most expensive change hint.</p>
+
+<h2>Reflow</h2>
+<p>Reflow is a recursive pass: a parent gives each child a <b>ReflowInput</b> (available width, containing block), the child computes its size and returns <b>ReflowOutput</b>, and the parent positions it. Key ideas:</p>
+<ul>
+  <li><b>Dirty bits:</b> <code>NS_FRAME_IS_DIRTY</code> (this frame changed) and <code>NS_FRAME_HAS_DIRTY_CHILDREN</code> (look inside). Reflow only descends into dirty subtrees.</li>
+  <li><b>Intrinsic sizes</b> (min-content/max-content) are cached and invalidated separately. Flexbox and grid often need them, which is why nested flex layouts can multiply work.</li>
+  <li><b>Reflow roots:</b> some frames isolate layout so changes inside don't propagate up. CSS <code>contain: layout size</code> lets authors create these.</li>
+</ul>
+
+<h2>The flush model</h2>
+<p>Like style, layout is <b>lazy</b>. DOM changes mark frames dirty, and the <code>PresShell</code> flushes when:</p>
+<ol>
+  <li>the refresh driver ticks (normal path: once per frame), or</li>
+  <li>script reads geometry: <code>offsetTop</code>, <code>getBoundingClientRect()</code>, <code>scrollHeight</code>, <code>getComputedStyle(el).width</code>…</li>
+</ol>
+<pre><code>// Layout thrashing: N forced reflows
+for (const el of items) {
+  el.style.width = box.offsetWidth + "px";   // read → flush, write → dirty
+}
+// Fixed: one read, then writes
+const w = box.offsetWidth;
+for (const el of items) el.style.width = w + "px";</code></pre>
+
+<h2>Painting: display lists</h2>
+<p>After reflow, Gecko builds a <b>display list</b>, a flat list of drawing items (backgrounds, borders, text runs, images) in paint order, respecting stacking contexts. <b>Retained display lists</b> let Gecko rebuild only the modified parts. The list is then translated to WebRender commands (see <a href="webrender.html">WebRender</a>).</p>
+
+<h2>Containment and content-visibility</h2>
+<p><code>content-visibility: auto</code> tells Gecko it may skip layout and painting for off-screen subtrees entirely, reserving space with <code>contain-intrinsic-size</code>. For long pages, this can cut rendering work dramatically, with no JS virtualization.</p>
+
+<div class="takeaway"><span class="tag">Takeaway for frontend architecture</span>
+<ul>
+  <li><b>Separate reads from writes</b>. Wrap DOM-measuring code in a "measure" phase and DOM-writing code in a "mutate" phase (FastDOM style, or Angular's <code>afterNextRender</code> phases).</li>
+  <li><b>The DOM isn't the render tree.</b> Hidden elements are cheap to lay out but expensive to toggle with <code>display</code>. For frequently toggled panels, consider <code>visibility</code>, <code>content-visibility</code>, or keeping them mounted.</li>
+  <li><b>Contain layout.</b> Isolate widgets (<code>contain: content</code>) so their internal changes don't reflow the whole page. This matches component boundaries in your architecture.</li>
+  <li><b>Virtualize huge lists</b>, or use <code>content-visibility</code>. Layout cost grows with frame count, not with what's on screen.</li>
+  <li><b>Avoid deeply nested flex/grid wrappers</b>. Each level can trigger intrinsic-size computation of its children.</li>
+</ul></div>
+
+<div class="pager"><a href="stylo.html">← Style: Stylo (CSS engine)</a><a href="webrender.html">Graphics: WebRender & APZ →</a></div>
+</main>
+</div>
+<script src="../app.js"></script>
+</body>
+</html>
