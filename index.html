@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learn Browser — Firefox Architecture for Frontend Engineers</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">Learn&nbsp;Browser</div>
+  <nav>
+    <a href="#overview">Overview</a>
+    <a href="#desktop">Desktop</a>
+    <a href="#mobile">Mobile</a>
+    <a href="#pipeline">Rendering</a>
+    <a href="#eventloop">Event Loop</a>
+    <a href="#frameworks">Frameworks</a>
+    <a href="#lessons">Design Lessons</a>
+  </nav>
+  <button id="theme" aria-label="Toggle dark mode">◐</button>
+</header>
+
+<main>
+<section id="overview" class="hero">
+  <h1>How Firefox is built — and what it teaches you about frontend architecture</h1>
+  <p>A browser is the largest frontend application most of us will ever use. Firefox is open source, so we can read how it splits work across processes, threads, and layers. Each section ends with <span class="tag">Takeaway</span> notes you can apply to your own apps.</p>
+  <div class="cards">
+    <a class="card" href="#desktop"><h3>Desktop</h3><p>Gecko, SpiderMonkey, WebRender, Necko, and Fission site isolation.</p></a>
+    <a class="card" href="#mobile"><h3>Mobile</h3><p>Fenix on GeckoView and Android Components. Firefox for iOS runs on WebKit.</p></a>
+    <a class="card" href="#pipeline"><h3>Rendering pipeline</h3><p>From DOM to pixels: style, layout, display lists, and compositing.</p></a>
+    <a class="card" href="#eventloop"><h3>Event loop</h3><p>Tasks, microtasks, rAF, and the refresh driver, with a step-by-step demo.</p></a>
+    <a class="card" href="#frameworks"><h3>Frameworks</h3><p>How React, Vue, Angular, and Solid schedule rendering on top of the loop.</p></a>
+  </div>
+</section>
+
+<section id="desktop">
+  <h2>Firefox Desktop architecture</h2>
+  <p>Firefox Desktop has two layers. The <b>platform</b> is Gecko, written in C++ and Rust. The browser UI (the "chrome", which has nothing to do with Google Chrome) is written in HTML, CSS, and JavaScript, and Gecko renders it the same way it renders web pages.</p>
+
+  <div class="diagram" aria-label="Firefox desktop layered diagram">
+    <div class="layer ui">Browser UI (browser/) — tabs, URL bar, menus · HTML/CSS/JS custom elements + Lit-based reusable components</div>
+    <div class="layer toolkit">Toolkit (toolkit/) — shared front-end modules, preferences, add-ons manager, telemetry</div>
+    <div class="row">
+      <div class="layer engine">DOM (dom/)</div>
+      <div class="layer engine">Style: Stylo (servo/) — Rust, parallel</div>
+      <div class="layer engine">Layout (layout/) — frame tree</div>
+      <div class="layer engine">SpiderMonkey (js/) — JS/Wasm</div>
+    </div>
+    <div class="row">
+      <div class="layer gfx">WebRender (gfx/wr/) — GPU renderer, Rust</div>
+      <div class="layer net">Necko (netwerk/) — HTTP, cache, DNS</div>
+      <div class="layer ipc">IPC / IPDL (ipc/) — typed messages across processes</div>
+    </div>
+    <div class="layer xpcom">XPCOM (xpcom/) — component model, threads, event queues</div>
+  </div>
+
+  <h3>Process model (Electrolysis + Fission)</h3>
+  <table>
+    <thead><tr><th>Process</th><th>Responsibility</th></tr></thead>
+    <tbody>
+      <tr><td>Parent (main)</td><td>Browser UI, network coordination, profile and disk access. It has the most privileges.</td></tr>
+      <tr><td>Web content (per site)</td><td>Runs page DOM and JS. With Fission, each site (scheme + eTLD+1) gets its own process, so cross-site iframes run out-of-process.</td></tr>
+      <tr><td>GPU</td><td>WebRender compositing and GPU access. Isolated so that a driver crash does not take the browser down.</td></tr>
+      <tr><td>Socket</td><td>Networking, being moved out of the parent process.</td></tr>
+      <tr><td>RDD / Utility</td><td>Media decoding and other sandboxed utility work.</td></tr>
+      <tr><td>Extensions</td><td>WebExtension background pages.</td></tr>
+    </tbody>
+  </table>
+  <p>Processes talk through <b>IPDL</b> protocols, which are declared interfaces compiled into C++ actor classes. JSActors (<code>JSWindowActorParent</code>/<code>Child</code>) let front-end JS send messages between parent and child.</p>
+
+  <div class="takeaway"><span class="tag">Takeaway</span>
+    <ul>
+      <li><b>Isolate by trust and by failure domain.</b> Firefox splits processes by privilege and by crash blast radius. In an app, that maps to micro-frontends, iframes, Web Workers, and error boundaries.</li>
+      <li><b>Write contracts before code.</b> IPDL makes every cross-boundary message typed and explicit. Do the same for worker messages, API clients, and module boundaries (typed message unions, schema-validated APIs).</li>
+      <li><b>Keep the UI thread for UI.</b> Compositing and networking run off the main thread. Move parsing, crypto, and heavy computation into workers.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="mobile">
+  <h2>Firefox mobile architecture</h2>
+  <div class="two">
+    <div>
+      <h3>Android (Fenix)</h3>
+      <div class="diagram small">
+        <div class="layer ui">Fenix app (Kotlin, Jetpack Compose / Views)</div>
+        <div class="layer toolkit">Android Components — browser-state, feature-*, ui-*, concept-engine</div>
+        <div class="layer engine">GeckoView — Java/Kotlin API that embeds Gecko</div>
+        <div class="layer gfx">Gecko (same engine as desktop)</div>
+      </div>
+      <p>The source lives in <code>mobile/android/</code> in the Firefox repo. <b>Android Components</b> separate abstractions (<code>concept-*</code>) from implementations (<code>browser-engine-gecko</code>), and state is held in a Redux-like <code>BrowserStore</code> made of actions, reducers, and middleware.</p>
+    </div>
+    <div>
+      <h3>iOS</h3>
+      <div class="diagram small">
+        <div class="layer ui">Firefox for iOS (Swift, UIKit/SwiftUI)</div>
+        <div class="layer toolkit">Redux-style state + shared Rust components (Application Services: sync, logins, places)</div>
+        <div class="layer engine">WKWebView (WebKit)</div>
+      </div>
+      <p>Apple's platform rules have historically required WebKit, so Firefox for iOS does not ship Gecko. It shares Rust code through <b>Application Services</b>, which is cross-compiled with UniFFI bindings.</p>
+    </div>
+  </div>
+  <div class="takeaway"><span class="tag">Takeaway</span>
+    <ul>
+      <li><b>Program to an interface, not to an engine.</b> <code>concept-engine</code> lets the app swap rendering engines. Wrap fetch clients, storage, analytics, and the router behind thin interfaces too.</li>
+      <li><b>Unidirectional state scales across platforms.</b> Fenix and iOS both use a store/reducer/middleware pattern. Side effects live in middleware, not in views.</li>
+      <li><b>Share logic, not UI.</b> Application Services shares Rust business logic and keeps the UI native. On the web, share domain logic packages and let each surface own its own view layer.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="pipeline">
+  <h2>The rendering pipeline in Gecko</h2>
+  <ol class="pipeline">
+    <li><b>Parse</b><span>HTML parser → DOM tree; CSS → stylesheets</span></li>
+    <li><b>Style</b><span>Stylo computes styles in parallel (Rust, rayon)</span></li>
+    <li><b>Layout (reflow)</b><span>Builds the <i>frame tree</i>; computes boxes</span></li>
+    <li><b>Display list</b><span>Paint commands for visible frames</span></li>
+    <li><b>WebRender</b><span>Converts to a GPU scene; rasterizes on the GPU process</span></li>
+    <li><b>Composite</b><span>APZ scrolls and animates off the main thread</span></li>
+  </ol>
+  <p>The <b>refresh driver</b> (<code>nsRefreshDriver</code>) is the per-document "tick", usually aligned to vsync. On each tick it runs <code>requestAnimationFrame</code> callbacks, then flushes style and layout, then paints. Reading layout properties such as <code>offsetHeight</code> after a DOM write forces a synchronous flush. This is <i>layout thrashing</i>.</p>
+  <p><b>APZ</b> (Async Pan/Zoom) handles scrolling on the compositor, so a busy main thread does not freeze scrolling. That is also why <code>passive</code> event listeners matter. A non-passive <code>wheel</code> or <code>touchstart</code> listener makes APZ wait for the main thread.</p>
+  <div class="takeaway"><span class="tag">Takeaway</span>
+    <ul>
+      <li>Batch DOM writes and do all reads before any writes. This is the whole reason virtual DOMs and schedulers exist.</li>
+      <li>Animate <code>transform</code> and <code>opacity</code>, which the compositor can handle alone. Animating <code>top</code> or <code>width</code> triggers reflow.</li>
+      <li>Use <code>content-visibility</code>, <code>contain</code>, and virtualization to shrink the frame tree that has to be laid out.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="eventloop">
+  <h2>The event loop</h2>
+  <p>Gecko implements the HTML event loop on top of XPCOM thread event queues. Tasks are prioritized: input and vsync can jump ahead of ordinary tasks, and idle tasks run only when nothing else is waiting. One iteration looks like this:</p>
+  <ol>
+    <li>Run <b>one task</b> (a timer, an event dispatch, a <code>postMessage</code>, a network callback…).</li>
+    <li>Drain the <b>microtask queue</b> completely (Promise reactions, <code>queueMicrotask</code>, MutationObserver).</li>
+    <li>If it is time to render (refresh driver tick): run <b>rAF</b> callbacks → style → layout → ResizeObserver → paint.</li>
+    <li>If time remains, run <b>requestIdleCallback</b> callbacks.</li>
+  </ol>
+
+  <div class="demo">
+    <pre id="code"><code>console.log('A: sync');
+setTimeout(() => console.log('B: task'), 0);
+Promise.resolve().then(() => console.log('C: microtask'));
+requestAnimationFrame(() => console.log('D: rAF (before paint)'));
+queueMicrotask(() => console.log('E: microtask'));
+console.log('F: sync');</code></pre>
+    <div class="queues">
+      <div class="q"><h4>Call stack</h4><ul id="q-stack"></ul></div>
+      <div class="q"><h4>Microtasks</h4><ul id="q-micro"></ul></div>
+      <div class="q"><h4>Tasks</h4><ul id="q-task"></ul></div>
+      <div class="q"><h4>Render (rAF)</h4><ul id="q-raf"></ul></div>
+      <div class="q out"><h4>Console</h4><ul id="q-out"></ul></div>
+    </div>
+    <p id="step-desc" class="desc">Press <b>Step</b> to walk through the loop.</p>
+    <button id="step">Step</button> <button id="reset">Reset</button> <button id="real">Run for real</button>
+    <p class="note">In real browsers, whether D or B prints first depends on when the next vsync falls. rAF is not a task, and timers are not frame-aligned.</p>
+  </div>
+</section>
+
+<section id="frameworks">
+  <h2>How frameworks render on top of the event loop</h2>
+  <p>Every framework answers the same three questions. <b>What changed?</b> (change detection) <b>When do we update the DOM?</b> (scheduling) <b>How much do we touch?</b> (granularity)</p>
+  <div class="tabs" role="tablist">
+    <button role="tab" data-fw="react" class="active">React</button>
+    <button role="tab" data-fw="vue">Vue</button>
+    <button role="tab" data-fw="angular">Angular</button>
+    <button role="tab" data-fw="solid">Solid</button>
+    <button role="tab" data-fw="compare">Compare</button>
+  </div>
+
+  <article class="fw active" id="fw-react">
+    <h3>React — <a href="https://github.com/facebook/react">facebook/react</a></h3>
+    <p><b>Model:</b> UI = f(state). Each update re-runs component functions, producing a new element tree. The <b>Fiber</b> reconciler diffs it against the current tree (render phase), then applies mutations in one pass (commit phase).</p>
+    <ul>
+      <li><b>Lanes:</b> every update gets a priority lane. Discrete input (click, keydown) is <code>SyncLane</code>. Continuous input (pointermove, scroll) gets a higher priority than default updates. <code>startTransition</code> and <code>useDeferredValue</code> use transition lanes that can be interrupted.</li>
+      <li><b>Automatic batching (React 18+):</b> all <code>setState</code> calls in the same tick are batched, including those inside promises and timeouts. Sync-lane work is flushed in a <b>microtask</b> (<code>scheduleMicrotask</code>) at the end of the current event.</li>
+      <li><b>Scheduler package:</b> concurrent work runs in time slices of about 5ms. The scheduler yields with <code>MessageChannel</code> (a macrotask, which avoids the 4ms setTimeout clamp), so the browser can handle input and paint between chunks. The render phase is interruptible. The commit phase is always synchronous.</li>
+      <li><b>Effects:</b> <code>useLayoutEffect</code> runs synchronously after DOM mutation, before paint (reading layout here forces a reflow). <code>useEffect</code> is passive and is usually flushed after paint. If a discrete update happens, it is flushed synchronously first.</li>
+      <li><b>Events:</b> React attaches one listener per event type at the root and dispatches synthetic events. Event priority is derived from the native event type.</li>
+      <li><b>React Compiler:</b> auto-memoizes at build time, which cuts the re-render cost that a coarse-grained model otherwise has.</li>
+    </ul>
+  </article>
+
+  <article class="fw" id="fw-vue">
+    <h3>Vue 3 — <a href="https://github.com/vuejs/core">vuejs/core</a></h3>
+    <p><b>Model:</b> <b>Proxy-based reactivity</b> (<code>@vue/reactivity</code>) tracks which component render effect reads which property. A mutation re-renders only the components that depend on it, each still using a virtual DOM. The compiler marks static nodes and <i>patch flags</i>, so diffing skips static content.</p>
+    <ul>
+      <li><b>Scheduler (<code>runtime-core/src/scheduler.ts</code>):</b> mutations do not render synchronously. A component's update job is pushed with <code>queueJob</code> (deduplicated and sorted by component id, so parents run before children). The queue is flushed in a <b>microtask</b> via <code>Promise.resolve().then(flushJobs)</code>.</li>
+      <li><b><code>nextTick()</code></b> returns that same flush promise. Await it to read the updated DOM.</li>
+      <li><b>Watcher timing:</b> <code>flush: 'pre'</code> (default) runs before component updates. <code>'post'</code> runs after DOM patch (like <code>onUpdated</code>). <code>'sync'</code> runs immediately on mutation.</li>
+      <li><b>Vapor mode:</b> an opt-in compile strategy with no VDOM, which brings Vue close to Solid's fine-grained model.</li>
+    </ul>
+  </article>
+
+  <article class="fw" id="fw-angular">
+    <h3>Angular — <a href="https://github.com/angular/angular">angular/angular</a></h3>
+    <p><b>Model:</b> templates are compiled to <b>Ivy</b> instructions. Change detection walks the component tree and compares template bindings with their previous values.</p>
+    <ul>
+      <li><b>Zone.js (classic):</b> monkey-patches async APIs (setTimeout, Promise, addEventListener, XHR). When the microtask queue empties after any async callback, <code>NgZone.onMicrotaskEmpty</code> fires and <code>ApplicationRef.tick()</code> runs change detection from the root. <code>OnPush</code> components are skipped unless their inputs change, they are marked dirty, or an async pipe emits.</li>
+      <li><b>Signals (v16+):</b> <code>signal</code>, <code>computed</code>, and <code>effect</code> give fine-grained dependency tracking. A signal read in a template marks only that view (and its ancestors, for traversal) for refresh.</li>
+      <li><b>Zoneless (stable and the default for new apps in recent versions):</b> without Zone.js, the <code>ChangeDetectionScheduler</code> is notified by signal writes, <code>markForCheck</code>, and template events. It schedules a tick that races <code>setTimeout</code> against <code>requestAnimationFrame</code>, so many changes merge into one pass before the next paint.</li>
+      <li><b>Render hooks:</b> <code>afterNextRender</code> and <code>afterEveryRender</code> run after the DOM is updated, in phases (earlyRead → write → mixedReadWrite → read) to avoid layout thrashing.</li>
+    </ul>
+  </article>
+
+  <article class="fw" id="fw-solid">
+    <h3>Solid — <a href="https://github.com/solidjs/solid">solidjs/solid</a></h3>
+    <p><b>Model:</b> no virtual DOM. Components run <b>once</b> and only set things up. JSX compiles to real DOM template cloning plus fine-grained <b>effects</b> bound to individual text nodes and attributes. A signal write updates exactly the DOM nodes that read it.</p>
+    <ul>
+      <li><b>Synchronous by default:</b> <code>setCount(1)</code> propagates through the reactive graph immediately, inside the current call stack, with no microtask hop. <code>batch()</code> (applied automatically inside event handlers and effects in 1.x) defers downstream computations until the outer batch ends.</li>
+      <li><b>Effect queues:</b> <code>createRenderEffect</code> / <code>createComputed</code> run during render. <code>createEffect</code> and <code>onMount</code> run after rendering finishes (still synchronously, before the browser paints).</li>
+      <li><b>Async:</b> <code>createResource</code> + <code>&lt;Suspense&gt;</code>. <code>startTransition</code>/<code>useTransition</code> hold updates in a separate branch until async reads settle.</li>
+      <li><b>Events:</b> common events are delegated at the document level. Handlers stay tiny because there is no tree to re-render.</li>
+    </ul>
+  </article>
+
+  <article class="fw" id="fw-compare">
+    <h3>Side-by-side</h3>
+    <table>
+      <thead><tr><th></th><th>React</th><th>Vue 3</th><th>Angular</th><th>Solid</th></tr></thead>
+      <tbody>
+        <tr><td>Change detection</td><td>Re-run components, diff VDOM</td><td>Proxy dependency tracking + VDOM per component</td><td>Zone.js tree check, or signals</td><td>Signal graph</td></tr>
+        <tr><td>Granularity</td><td>Component subtree</td><td>Component</td><td>View (signals) / tree (zone)</td><td>DOM node</td></tr>
+        <tr><td>When DOM updates</td><td>Microtask (sync lane) or Scheduler macrotask slices (MessageChannel)</td><td>Microtask flush (<code>nextTick</code>)</td><td>After microtasks drain (zone) / setTimeout-vs-rAF race (zoneless)</td><td>Synchronously, at batch end</td></tr>
+        <tr><td>Interruptible?</td><td>Yes (concurrent render)</td><td>No</td><td>No</td><td>No (transitions branch)</td></tr>
+        <tr><td>"After DOM" hook</td><td><code>useLayoutEffect</code> / <code>useEffect</code></td><td><code>onUpdated</code>, <code>flush:'post'</code></td><td><code>afterNextRender</code></td><td><code>createEffect</code>, <code>onMount</code></td></tr>
+      </tbody>
+    </table>
+    <p class="note">None of them update the DOM during rAF by default. They all just make sure DOM writes are finished <i>before</i> the browser's next rendering opportunity, so the refresh driver does one style/layout pass per frame.</p>
+  </article>
+</section>
+
+<section id="lessons">
+  <h2>Design lessons for your frontend architecture</h2>
+  <div class="cards">
+    <div class="card"><h3>1. Separate the "what" from the "when"</h3><p>Browsers split DOM mutation from the refresh-driver flush, and frameworks split state change from scheduled render. Design your state layer so writes are cheap and coalesced, and rendering happens once per tick.</p></div>
+    <div class="card"><h3>2. Prioritize work explicitly</h3><p>Gecko prioritizes input and vsync tasks, and React has lanes. Classify your work into urgent (typing), visual (animations), and background (analytics, prefetch). Use <code>scheduler.postTask</code>, transitions, or <code>requestIdleCallback</code>.</p></div>
+    <div class="card"><h3>3. Isolate failure and privilege</h3><p>Firefox has Fission and a GPU process. In your app, use error boundaries, iframes for third-party widgets, and workers for untrusted parsing.</p></div>
+    <div class="card"><h3>4. Typed boundaries</h3><p>IPDL and JSActors make communication explicit. Version your API, worker, and micro-frontend contracts.</p></div>
+    <div class="card"><h3>5. Interfaces over implementations</h3><p>Android Components' <code>concept-engine</code> is a good model. Hide vendors (analytics, auth, storage) behind your own interface.</p></div>
+    <div class="card"><h3>6. Granularity is a trade-off</h3><p>Fine-grained updates (Solid, signals) make updates cheap but make the reactive graph harder to reason about. Coarse updates (React) are simple but need memoization. Choose per domain: signals for high-frequency data, components for page structure.</p></div>
+    <div class="card"><h3>7. Keep the main thread free</h3><p>APZ scrolling and off-main-thread compositing show the value of this. Use passive listeners, compositor-only animations, workers, and chunked work that yields (<code>scheduler.yield()</code>).</p></div>
+    <div class="card"><h3>8. Read before write</h3><p>Forced synchronous layout is the classic browser bottleneck. Angular's render phases formalize the fix. Group your layout reads and DOM writes.</p></div>
+  </div>
+  <h3>Further reading</h3>
+  <ul>
+    <li><a href="https://firefox-source-docs.mozilla.org/">Firefox Source Docs</a> and <a href="https://searchfox.org/">Searchfox</a> code search</li>
+    <li><a href="https://html.spec.whatwg.org/multipage/webappapis.html#event-loops">HTML spec: event loops</a></li>
+    <li><a href="https://github.com/mozilla-firefox/firefox/tree/main/mobile/android">Firefox for Android source (in the main repo)</a> · <a href="https://github.com/mozilla-mobile/firefox-ios">firefox-ios</a></li>
+    <li><a href="https://github.com/facebook/react">React</a> · <a href="https://github.com/vuejs/core">Vue core</a> · <a href="https://github.com/angular/angular">Angular</a> · <a href="https://github.com/solidjs/solid">Solid</a></li>
+  </ul>
+</section>
+</main>
+<footer>Built for learners · Content reflects the codebases as of late 2026. Check the linked sources for the latest details.</footer>
+<script src="app.js"></script>
+</body>
+</html>
