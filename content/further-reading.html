@@ -1,0 +1,66 @@
+<p class="lead">A curated list of material for going deeper, roughly from introductory to advanced. All links were checked in December 2026.</p>
+
+<div class="takeaway"><span class="tag">Suggested path</span>
+<ol>
+  <li>Read Mariko Kosaka's <i>Inside look at modern web browser</i> for the big picture.</li>
+  <li>Watch Jake Archibald's <i>In The Loop</i> for the event loop.</li>
+  <li>Work through <i>Browser Engineering</i> and build a small browser yourself.</li>
+  <li>Read the Firefox Source Docs alongside the deep dives on this site, and follow the "Read the source" links.</li>
+  <li>Profile a real page with the Firefox Profiler and match what you see to the rendering phases.</li>
+</ol></div>
+
+<h2>Overviews</h2>
+<ul>
+  <li><a href="https://developer.chrome.com/blog/inside-browser-part1">Inside look at modern web browser</a> by Mariko Kosaka. An illustrated 4-part series on processes, navigation, rendering, and input. It is Chrome-focused, but the ideas apply to every engine.</li>
+  <li><a href="https://web.dev/articles/howbrowserswork">How Browsers Work</a> by Tali Garsiel and Paul Irish. The classic tour of parsing, render trees, layout, and painting. Some details are dated (2011), but the concepts hold.</li>
+  <li><a href="https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/How_browsers_work">MDN: How browsers work</a>. A short, page-load-focused summary.</li>
+  <li><a href="https://browser.engineering/">Browser Engineering</a> by Pavel Panchekha and Chris Harrelson. A free book in which you build a working browser in Python: networking, HTML/CSS parsing, layout, JS, accessibility. It's the best hands-on resource available.</li>
+</ul>
+
+<h2>Event loop &amp; rendering</h2>
+<ul>
+  <li><a href="https://www.youtube.com/watch?v=cCOL7MC4Pl0">In The Loop</a> by Jake Archibald (JSConf Asia 2018). Tasks, microtasks, and rAF explained clearly.</li>
+  <li><a href="https://jakearchibald.com/2015/tasks-microtasks-queues-and-schedules/">Tasks, microtasks, queues and schedules</a> by Jake Archibald. An interactive blog post.</li>
+  <li><a href="https://www.youtube.com/watch?v=8aGhZQkoFbQ">What the heck is the event loop anyway?</a> by Philip Roberts (JSConf EU 2014), and his <a href="http://latentflip.com/loupe/">Loupe</a> visualizer.</li>
+  <li><a href="https://html.spec.whatwg.org/multipage/webappapis.html#event-loops">HTML Standard: Event loops</a>. The source of truth.</li>
+  <li><a href="https://web.dev/articles/rendering-performance">Rendering performance</a> (web.dev). The pixel pipeline, and avoiding layout thrashing.</li>
+</ul>
+
+<h2>Firefox</h2>
+<ul>
+  <li><a href="https://firefox-source-docs.mozilla.org/">Firefox Source Docs</a>. Official documentation for Gecko, SpiderMonkey, Fission, IPC, the front-end, and Android.</li>
+  <li><a href="https://searchfox.org/">Searchfox</a>. Cross-referenced code search for the Firefox source.</li>
+  <li><a href="https://profiler.firefox.com/docs/">Firefox Profiler docs</a>. Learn to read real profiles of the rendering pipeline.</li>
+  <li><a href="https://hacks.mozilla.org/2017/08/inside-a-super-fast-css-engine-quantum-css-aka-stylo/">Inside a super fast CSS engine: Quantum CSS (aka Stylo)</a> by Lin Clark.</li>
+  <li><a href="https://hacks.mozilla.org/2017/10/the-whole-web-at-maximum-fps-how-webrender-gets-rid-of-jank/">The whole web at maximum FPS: How WebRender gets rid of jank</a> by Lin Clark.</li>
+  <li><a href="https://spidermonkey.dev/">SpiderMonkey blog</a>. Engine news and deep dives.</li>
+</ul>
+
+<h2>Chromium (for comparison)</h2>
+<ul>
+  <li><a href="https://docs.google.com/presentation/d/1boPxbgNrTU0ddsc144rcXayGA_WF53k96imRH8Mp34Y/">Life of a Pixel</a> by Steve Kobes. Chromium's pipeline from DOM to GPU.</li>
+  <li><a href="https://developer.chrome.com/docs/chromium/renderingng">RenderingNG</a>. The architecture, LayoutNG, and compositing.</li>
+  <li><a href="https://docs.google.com/document/d/1aitSOucL0VHZa9Z2vbRJSyAIsAz24kX8LFByQ5xQnUg/">How Blink works</a> by Kentaro Hara.</li>
+  <li><a href="https://www.chromium.org/developers/design-documents/">Chromium design documents</a>.</li>
+</ul>
+
+<h2>JavaScript engines</h2>
+<ul>
+  <li><a href="https://mathiasbynens.be/notes/shapes-ics">JavaScript engine fundamentals: Shapes and Inline Caches</a> by Mathias Bynens and Benedikt Meurer. It applies to SpiderMonkey too.</li>
+  <li><a href="https://hacks.mozilla.org/2017/02/a-crash-course-in-just-in-time-jit-compilers/">A crash course in just-in-time (JIT) compilers</a> by Lin Clark.</li>
+  <li><a href="https://v8.dev/blog">V8 blog</a>. Hidden classes, the Ignition and TurboFan tiers, GC.</li>
+</ul>
+
+<h2>Networking &amp; performance</h2>
+<ul>
+  <li><a href="https://hpbn.co/">High Performance Browser Networking</a> by Ilya Grigorik. Free online. TCP, TLS, HTTP/2, caching (it predates HTTP/3).</li>
+  <li><a href="https://web.dev/articles/inp">Interaction to Next Paint (INP)</a>. Why long tasks hurt, and how to measure them.</li>
+</ul>
+
+<h2>Framework internals</h2>
+<ul>
+  <li><b>React:</b> <a href="https://github.com/acdlite/react-fiber-architecture">React Fiber Architecture</a> notes by Andrew Clark, and <a href="https://pomb.us/build-your-own-react/">Build your own React</a> by Rodrigo Pombo.</li>
+  <li><b>Vue:</b> <a href="https://vuejs.org/guide/extras/reactivity-in-depth">Reactivity in Depth</a> (official guide).</li>
+  <li><b>Angular:</b> <a href="https://angular.dev/guide/zoneless">Zoneless</a> and <a href="https://angular.dev/guide/signals">Signals</a> guides.</li>
+  <li><b>Solid:</b> <a href="https://docs.solidjs.com/">Solid docs</a> and the <a href="https://github.com/solidjs/solid/tree/main/documentation/solid-2.0">Solid 2.0 design RFCs</a> in the repo.</li>
+</ul>

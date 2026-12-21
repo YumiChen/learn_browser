@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Learn Browser — Firefox Architecture for Frontend Engineers</title>
-<link rel="stylesheet" href="styles.css?v=3">
+<link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body>
 <header class="top">
@@ -16,8 +16,9 @@
     <a href="#pipeline">Rendering</a>
     <a href="#eventloop">Event Loop</a>
     <a href="#frameworks">Frameworks</a>
-    <details class="dd"><summary>Deep Dives (16) ▾</summary><div class="dd-panel"><div><h4>Firefox Desktop</h4><a href="deep/process-model.html">Process model: Electrolysis & Fission</a><a href="deep/xpcom.html">XPCOM, threads & event queues</a><a href="deep/browser-ui.html">The browser UI (front-end)</a><a href="deep/dom.html">DOM & HTML parsing</a><a href="deep/stylo.html">Style: Stylo (CSS engine)</a><a href="deep/layout.html">Layout: frame tree & reflow</a><a href="deep/webrender.html">Graphics: WebRender & APZ</a><a href="deep/spidermonkey.html">SpiderMonkey JS engine</a><a href="deep/necko.html">Networking: Necko</a></div><div><h4>Firefox Mobile</h4><a href="deep/android.html">Android: Fenix, Android Components, GeckoView</a><a href="deep/ios.html">iOS: Firefox on WebKit</a></div><div><h4>Event Loop</h4><a href="deep/event-loop.html">The event loop in Gecko</a></div><div><h4>Frameworks</h4><a href="deep/react.html">React: Fiber, lanes & Scheduler</a><a href="deep/vue.html">Vue 3: reactivity & scheduler</a><a href="deep/angular.html">Angular: zones, signals & zoneless</a><a href="deep/solid.html">Solid 2.0: fine-grained reactivity</a></div></div></details>
+    <details class="dd"><summary>Deep Dives ▾</summary><div class="dd-panel"><div><h4>Firefox Desktop</h4><a href="deep/process-model.html">Process model: Electrolysis & Fission</a><a href="deep/xpcom.html">XPCOM, threads & event queues</a><a href="deep/browser-ui.html">The browser UI (front-end)</a><a href="deep/dom.html">DOM & HTML parsing</a><a href="deep/stylo.html">Style: Stylo (CSS engine)</a><a href="deep/layout.html">Layout: frame tree & reflow</a><a href="deep/webrender.html">Graphics: WebRender & APZ</a><a href="deep/spidermonkey.html">SpiderMonkey JS engine</a><a href="deep/necko.html">Networking: Necko</a></div><div><h4>Firefox Mobile</h4><a href="deep/android.html">Android: Fenix, Android Components, GeckoView</a><a href="deep/ios.html">iOS: Firefox on WebKit</a></div><div><h4>Event Loop</h4><a href="deep/event-loop.html">The event loop in Gecko</a></div><div><h4>Frameworks</h4><a href="deep/react.html">React: Fiber, lanes & Scheduler</a><a href="deep/vue.html">Vue 3: reactivity & scheduler</a><a href="deep/angular.html">Angular: zones, signals & zoneless</a><a href="deep/solid.html">Solid 2.0: fine-grained reactivity</a></div><div><h4>Resources</h4><a href="deep/further-reading.html">Further reading</a></div></div></details>
     <a href="#lessons">Design Lessons</a>
+    <a href="deep/further-reading.html">Further Reading</a>
   </nav>
   <button id="theme" aria-label="Toggle dark mode">◐</button>
 </header>
@@ -38,7 +39,7 @@
 
 <section id="deep">
   <h2>Deep dives</h2>
-  <p>Each page covers one component in depth and ends with frontend-architecture takeaways.</p>
+  <p>Each page covers one component in depth and ends with frontend-architecture takeaways. Looking for outside material? See <a href="deep/further-reading.html">Further reading</a>.</p>
   <h3>Firefox Desktop</h3>
   <div class="cards">
     <a class="card" href="deep/process-model.html"><h3>Process model</h3><p>Electrolysis, Fission site isolation, IPDL, JSWindowActors.</p></a>
@@ -287,15 +288,10 @@ console.log('F: sync');</code></pre>
     <div class="card"><h3>8. Read before write</h3><p>Forced synchronous layout is the classic browser bottleneck. Angular's render phases formalize the fix. Group your layout reads and DOM writes.</p></div>
   </div>
   <h3>Further reading</h3>
-  <ul>
-    <li><a href="https://firefox-source-docs.mozilla.org/">Firefox Source Docs</a> and <a href="https://searchfox.org/">Searchfox</a> code search</li>
-    <li><a href="https://html.spec.whatwg.org/multipage/webappapis.html#event-loops">HTML spec: event loops</a></li>
-    <li><a href="https://github.com/mozilla-firefox/firefox/tree/main/mobile/android">Firefox for Android source (in the main repo)</a> · <a href="https://github.com/mozilla-mobile/firefox-ios">firefox-ios</a></li>
-    <li><a href="https://github.com/react/react">React</a> · <a href="https://github.com/vuejs/core">Vue core</a> · <a href="https://github.com/angular/angular">Angular</a> · <a href="https://github.com/solidjs/solid">Solid</a></li>
-  </ul>
+  <p>Books, talks, and articles on browser internals, the event loop, and frameworks: <a href="deep/further-reading.html">see the Further reading page →</a></p>
 </section>
 </main>
 <footer>Built for learners · Content checked against Firefox main, react/react, vuejs/core 3.5, angular/angular 22.x, and solid-js 2.0 in December 2026.</footer>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

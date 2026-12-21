@@ -3,6 +3,7 @@
 Usage: python3 tools/build.py
 """
 
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -32,6 +33,9 @@ PAGES = [
         ("angular", "Angular: zones, signals & zoneless"),
         ("solid", "Solid 2.0: fine-grained reactivity"),
     ]),
+    ("Resources", [
+        ("further-reading", "Further reading"),
+    ]),
 ]
 
 SHELL = """<!DOCTYPE html>
@@ -40,12 +44,12 @@ SHELL = """<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title} — Learn Browser</title>
-<link rel="stylesheet" href="../styles.css?v=3">
+<link rel="stylesheet" href="../styles.css?v=4">
 </head>
 <body>
 <header class="top">
   <a class="brand" href="../index.html">Learn&nbsp;Browser</a>
-  <nav><a href="../index.html">Home</a>{menu}<a href="../index.html#lessons">Design Lessons</a></nav>
+  <nav><a href="../index.html">Home</a>{menu}<a href="../index.html#lessons">Design Lessons</a><a href="further-reading.html">Further Reading</a></nav>
   <button id="theme" aria-label="Toggle dark mode">◐</button>
 </header>
 <div class="layout-deep">
@@ -57,7 +61,7 @@ SHELL = """<!DOCTYPE html>
 <div class="pager">{prev}{next}</div>
 </main>
 </div>
-<script src="../app.js?v=3"></script>
+<script src="../app.js?v=4"></script>
 </body>
 </html>
 """
@@ -68,7 +72,7 @@ def menu(prefix):
         "<div><h4>%s</h4>%s</div>" % (g, "".join(f'<a href="{prefix}{s}.html">{t}</a>' for s, t in items))
         for g, items in PAGES
     )
-    return f'<details class="dd"><summary>Deep Dives (16) ▾</summary><div class="dd-panel">{cols}</div></details>'
+    return f'<details class="dd"><summary>Deep Dives ▾</summary><div class="dd-panel">{cols}</div></details>'
 
 
 def main():
@@ -91,7 +95,11 @@ def main():
         (ROOT / "deep" / f"{slug}.html").write_text(
             SHELL.format(menu=menu(""), title=title, group=group, sidebar=sidebar, body=body, prev=prev, next=next_)
         )
-    print(f"Built {len(flat)} pages")
+    index = ROOT / "index.html"
+    index.write_text(
+        re.sub(r'<details class="dd">.*?</details>', lambda m: menu("deep/"), index.read_text(), count=1, flags=re.S)
+    )
+    print(f"Built {len(flat)} pages and refreshed the index menu")
 
 
 if __name__ == "__main__":
