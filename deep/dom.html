@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DOM & HTML parsing — Learn Browser</title>
-<link rel="stylesheet" href="../styles.css">
+<link rel="stylesheet" href="../styles.css?v=3">
 </head>
 <body>
 <header class="top">
   <a class="brand" href="../index.html">Learn&nbsp;Browser</a>
-  <nav><a href="../index.html">Home</a><a href="../index.html#frameworks">Frameworks</a><a href="../index.html#lessons">Design Lessons</a></nav>
+  <nav><a href="../index.html">Home</a><details class="dd"><summary>Deep Dives (16) ▾</summary><div class="dd-panel"><div><h4>Firefox Desktop</h4><a href="process-model.html">Process model: Electrolysis & Fission</a><a href="xpcom.html">XPCOM, threads & event queues</a><a href="browser-ui.html">The browser UI (front-end)</a><a href="dom.html">DOM & HTML parsing</a><a href="stylo.html">Style: Stylo (CSS engine)</a><a href="layout.html">Layout: frame tree & reflow</a><a href="webrender.html">Graphics: WebRender & APZ</a><a href="spidermonkey.html">SpiderMonkey JS engine</a><a href="necko.html">Networking: Necko</a></div><div><h4>Firefox Mobile</h4><a href="android.html">Android: Fenix, Android Components, GeckoView</a><a href="ios.html">iOS: Firefox on WebKit</a></div><div><h4>Event Loop</h4><a href="event-loop.html">The event loop in Gecko</a></div><div><h4>Frameworks</h4><a href="react.html">React: Fiber, lanes & Scheduler</a><a href="vue.html">Vue 3: reactivity & scheduler</a><a href="angular.html">Angular: zones, signals & zoneless</a><a href="solid.html">Solid 2.0: fine-grained reactivity</a></div></div></details><a href="../index.html#lessons">Design Lessons</a></nav>
   <button id="theme" aria-label="Toggle dark mode">◐</button>
 </header>
 <div class="layout-deep">
-<aside class="sidebar"><h4>Firefox Desktop</h4><ul><li><a href="process-model.html">Process model: Electrolysis & Fission</a></li><li><a href="xpcom.html">XPCOM, threads & event queues</a></li><li><a href="browser-ui.html">The browser UI (front-end)</a></li><li><a href="dom.html" class="current">DOM & HTML parsing</a></li><li><a href="stylo.html">Style: Stylo (CSS engine)</a></li><li><a href="layout.html">Layout: frame tree & reflow</a></li><li><a href="webrender.html">Graphics: WebRender & APZ</a></li><li><a href="spidermonkey.html">SpiderMonkey JS engine</a></li><li><a href="necko.html">Networking: Necko</a></li></ul><h4>Firefox Mobile</h4><ul><li><a href="android.html">Android: Fenix, Android Components, GeckoView</a></li><li><a href="ios.html">iOS: Firefox on WebKit</a></li></ul><h4>Event Loop</h4><ul><li><a href="event-loop.html">The event loop in Gecko</a></li></ul><h4>Frameworks</h4><ul><li><a href="react.html">React: Fiber, lanes & Scheduler</a></li><li><a href="vue.html">Vue 3: reactivity & scheduler</a></li><li><a href="angular.html">Angular: zones, signals & zoneless</a></li><li><a href="solid.html">Solid: fine-grained reactivity</a></li></ul></aside>
+<aside class="sidebar"><h4>Firefox Desktop</h4><ul><li><a href="process-model.html">Process model: Electrolysis & Fission</a></li><li><a href="xpcom.html">XPCOM, threads & event queues</a></li><li><a href="browser-ui.html">The browser UI (front-end)</a></li><li><a href="dom.html" class="current">DOM & HTML parsing</a></li><li><a href="stylo.html">Style: Stylo (CSS engine)</a></li><li><a href="layout.html">Layout: frame tree & reflow</a></li><li><a href="webrender.html">Graphics: WebRender & APZ</a></li><li><a href="spidermonkey.html">SpiderMonkey JS engine</a></li><li><a href="necko.html">Networking: Necko</a></li></ul><h4>Firefox Mobile</h4><ul><li><a href="android.html">Android: Fenix, Android Components, GeckoView</a></li><li><a href="ios.html">iOS: Firefox on WebKit</a></li></ul><h4>Event Loop</h4><ul><li><a href="event-loop.html">The event loop in Gecko</a></li></ul><h4>Frameworks</h4><ul><li><a href="react.html">React: Fiber, lanes & Scheduler</a></li><li><a href="vue.html">Vue 3: reactivity & scheduler</a></li><li><a href="angular.html">Angular: zones, signals & zoneless</a></li><li><a href="solid.html">Solid 2.0: fine-grained reactivity</a></li></ul></aside>
 <main class="deep">
 <p class="crumb">Firefox Desktop</p>
 <h1>DOM & HTML parsing</h1>
@@ -50,6 +50,9 @@ interface Example {
 <h2>MutationObserver &amp; custom elements</h2>
 <p>MutationObserver records are delivered as a <b>microtask</b>, which batches many mutations into one callback. Custom element reactions (<code>connectedCallback</code>…) use a separate "reaction stack" that runs when the DOM API that caused them returns. This is earlier than microtasks.</p>
 
+
+<h2>Read the source</h2>
+<ul><li><a href="https://searchfox.org/firefox-main/source/parser/html/"><code>parser/html/</code></a>: HTML5 parser (generated from Java)</li><li><a href="https://searchfox.org/firefox-main/source/dom/bindings/Codegen.py"><code>dom/bindings/Codegen.py</code></a>: WebIDL codegen</li><li><a href="https://searchfox.org/firefox-main/source/dom/events/EventDispatcher.cpp"><code>dom/events/EventDispatcher.cpp</code></a>: event dispatch</li><li><a href="https://searchfox.org/firefox-main/source/dom/base/nsINode.h"><code>dom/base/nsINode.h</code></a>: the node base class</li></ul>
 <div class="takeaway"><span class="tag">Takeaway for frontend architecture</span>
 <ul>
   <li><b>Batch mutations, deliver results asynchronously.</b> MutationObserver's design (collect records, deliver once in a microtask) is the pattern Vue's scheduler and React's batching follow.</li>
@@ -61,6 +64,6 @@ interface Example {
 <div class="pager"><a href="browser-ui.html">← The browser UI (front-end)</a><a href="stylo.html">Style: Stylo (CSS engine) →</a></div>
 </main>
 </div>
-<script src="../app.js"></script>
+<script src="../app.js?v=3"></script>
 </body>
 </html>

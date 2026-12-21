@@ -24,6 +24,9 @@
 <h2>When does styling happen?</h2>
 <p>Lazily. Changing a class only <i>marks</i> elements dirty. The actual restyle happens at the next refresh-driver tick, or immediately if script asks for a style-dependent value (<code>getComputedStyle</code>, <code>offsetWidth</code>). The second case is a <b>forced style flush</b>.</p>
 
+
+<h2>Read the source</h2>
+<ul><li><a href="https://searchfox.org/firefox-main/source/servo/components/style/"><code>servo/components/style/</code></a>: Stylo</li><li><a href="https://searchfox.org/firefox-main/source/servo/components/style/invalidation/"><code>servo/components/style/invalidation/</code></a>: invalidation maps</li><li><a href="https://searchfox.org/firefox-main/source/servo/components/style/sharing/"><code>servo/components/style/sharing/</code></a>: style sharing cache</li><li><a href="https://searchfox.org/firefox-main/source/layout/style/ServoStyleSet.cpp"><code>layout/style/ServoStyleSet.cpp</code></a>: Gecko ↔ Stylo glue</li></ul>
 <div class="takeaway"><span class="tag">Takeaway for frontend architecture</span>
 <ul>
   <li><b>Prefer simple, class-based selectors.</b> Indexed rule maps make <code>.btn-primary</code> fast. Deep descendant selectors and broad <code>:has()</code> make invalidation expensive.</li>

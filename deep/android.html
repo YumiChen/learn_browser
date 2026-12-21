@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Android: Fenix, Android Components, GeckoView — Learn Browser</title>
-<link rel="stylesheet" href="../styles.css">
+<link rel="stylesheet" href="../styles.css?v=3">
 </head>
 <body>
 <header class="top">
   <a class="brand" href="../index.html">Learn&nbsp;Browser</a>
-  <nav><a href="../index.html">Home</a><a href="../index.html#frameworks">Frameworks</a><a href="../index.html#lessons">Design Lessons</a></nav>
+  <nav><a href="../index.html">Home</a><details class="dd"><summary>Deep Dives (16) ▾</summary><div class="dd-panel"><div><h4>Firefox Desktop</h4><a href="process-model.html">Process model: Electrolysis & Fission</a><a href="xpcom.html">XPCOM, threads & event queues</a><a href="browser-ui.html">The browser UI (front-end)</a><a href="dom.html">DOM & HTML parsing</a><a href="stylo.html">Style: Stylo (CSS engine)</a><a href="layout.html">Layout: frame tree & reflow</a><a href="webrender.html">Graphics: WebRender & APZ</a><a href="spidermonkey.html">SpiderMonkey JS engine</a><a href="necko.html">Networking: Necko</a></div><div><h4>Firefox Mobile</h4><a href="android.html">Android: Fenix, Android Components, GeckoView</a><a href="ios.html">iOS: Firefox on WebKit</a></div><div><h4>Event Loop</h4><a href="event-loop.html">The event loop in Gecko</a></div><div><h4>Frameworks</h4><a href="react.html">React: Fiber, lanes & Scheduler</a><a href="vue.html">Vue 3: reactivity & scheduler</a><a href="angular.html">Angular: zones, signals & zoneless</a><a href="solid.html">Solid 2.0: fine-grained reactivity</a></div></div></details><a href="../index.html#lessons">Design Lessons</a></nav>
   <button id="theme" aria-label="Toggle dark mode">◐</button>
 </header>
 <div class="layout-deep">
-<aside class="sidebar"><h4>Firefox Desktop</h4><ul><li><a href="process-model.html">Process model: Electrolysis & Fission</a></li><li><a href="xpcom.html">XPCOM, threads & event queues</a></li><li><a href="browser-ui.html">The browser UI (front-end)</a></li><li><a href="dom.html">DOM & HTML parsing</a></li><li><a href="stylo.html">Style: Stylo (CSS engine)</a></li><li><a href="layout.html">Layout: frame tree & reflow</a></li><li><a href="webrender.html">Graphics: WebRender & APZ</a></li><li><a href="spidermonkey.html">SpiderMonkey JS engine</a></li><li><a href="necko.html">Networking: Necko</a></li></ul><h4>Firefox Mobile</h4><ul><li><a href="android.html" class="current">Android: Fenix, Android Components, GeckoView</a></li><li><a href="ios.html">iOS: Firefox on WebKit</a></li></ul><h4>Event Loop</h4><ul><li><a href="event-loop.html">The event loop in Gecko</a></li></ul><h4>Frameworks</h4><ul><li><a href="react.html">React: Fiber, lanes & Scheduler</a></li><li><a href="vue.html">Vue 3: reactivity & scheduler</a></li><li><a href="angular.html">Angular: zones, signals & zoneless</a></li><li><a href="solid.html">Solid: fine-grained reactivity</a></li></ul></aside>
+<aside class="sidebar"><h4>Firefox Desktop</h4><ul><li><a href="process-model.html">Process model: Electrolysis & Fission</a></li><li><a href="xpcom.html">XPCOM, threads & event queues</a></li><li><a href="browser-ui.html">The browser UI (front-end)</a></li><li><a href="dom.html">DOM & HTML parsing</a></li><li><a href="stylo.html">Style: Stylo (CSS engine)</a></li><li><a href="layout.html">Layout: frame tree & reflow</a></li><li><a href="webrender.html">Graphics: WebRender & APZ</a></li><li><a href="spidermonkey.html">SpiderMonkey JS engine</a></li><li><a href="necko.html">Networking: Necko</a></li></ul><h4>Firefox Mobile</h4><ul><li><a href="android.html" class="current">Android: Fenix, Android Components, GeckoView</a></li><li><a href="ios.html">iOS: Firefox on WebKit</a></li></ul><h4>Event Loop</h4><ul><li><a href="event-loop.html">The event loop in Gecko</a></li></ul><h4>Frameworks</h4><ul><li><a href="react.html">React: Fiber, lanes & Scheduler</a></li><li><a href="vue.html">Vue 3: reactivity & scheduler</a></li><li><a href="angular.html">Angular: zones, signals & zoneless</a></li><li><a href="solid.html">Solid 2.0: fine-grained reactivity</a></li></ul></aside>
 <main class="deep">
 <p class="crumb">Firefox Mobile</p>
 <h1>Android: Fenix, Android Components, GeckoView</h1>
@@ -35,6 +35,7 @@
 <tr><td><code>ui-*</code></td><td>Plain UI widgets</td><td><code>ui-icons</code>, <code>ui-colors</code></td></tr>
 <tr><td><code>support-*</code>, <code>lib-*</code></td><td>Helpers with no dependencies on the above</td><td><code>support-ktx</code>, <code>lib-state</code></td></tr>
 </table>
+<p>On disk, these live in <code>mobile/android/android-components/components/{concept,browser,feature,ui,support,lib,service}/</code>, e.g. <code>components/concept/engine</code> is published as <code>concept-engine</code>.</p>
 <p>The dependency rule is strict: <code>concept</code> depends on nothing, <code>feature</code> depends on <code>concept</code> and not on concrete engines. Because of this, Focus (the private-browsing app) and Fenix reuse the same features, and tests can use a fake engine.</p>
 
 <h2>State: BrowserStore</h2>
@@ -56,6 +57,9 @@ store.flowScoped { flow -&gt;
   <li><b>Experiments and telemetry:</b> Nimbus (feature flags and experiments) and Glean (telemetry) are shared, cross-platform Rust libraries.</li>
 </ul>
 
+
+<h2>Read the source</h2>
+<ul><li><a href="https://searchfox.org/firefox-main/source/mobile/android/fenix/"><code>mobile/android/fenix/</code></a>: the app</li><li><a href="https://searchfox.org/firefox-main/source/mobile/android/android-components/components/concept/engine/"><code>mobile/android/android-components/components/concept/engine/</code></a>: the engine abstraction</li><li><a href="https://searchfox.org/firefox-main/source/mobile/android/android-components/components/browser/state/"><code>mobile/android/android-components/components/browser/state/</code></a>: BrowserStore</li><li><a href="https://searchfox.org/firefox-main/source/mobile/android/android-components/components/lib/state/"><code>mobile/android/android-components/components/lib/state/</code></a>: the Redux-style Store</li><li><a href="https://searchfox.org/firefox-main/source/mobile/android/geckoview/"><code>mobile/android/geckoview/</code></a>: GeckoView</li></ul>
 <div class="takeaway"><span class="tag">Takeaway for frontend architecture</span>
 <ul>
   <li><b>Layered modules with an enforced dependency direction</b> (concept → browser → feature → app). Enforce yours with lint rules (eslint-plugin-boundaries, Nx module boundaries).</li>
@@ -67,6 +71,6 @@ store.flowScoped { flow -&gt;
 <div class="pager"><a href="necko.html">← Networking: Necko</a><a href="ios.html">iOS: Firefox on WebKit →</a></div>
 </main>
 </div>
-<script src="../app.js"></script>
+<script src="../app.js?v=3"></script>
 </body>
 </html>

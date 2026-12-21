@@ -33,6 +33,9 @@ function make(a) { const o = {}; if (a) o.y = 1; o.x = 2; return o; }</code></pr
 <h2>WebAssembly</h2>
 <p>Wasm uses two compilers: <b>Baseline</b> (fast to compile, starts quickly) and <b>Ion</b> (optimized, compiled in the background). Code is tiered up as soon as the Ion version is ready.</p>
 
+
+<h2>Read the source</h2>
+<ul><li><a href="https://searchfox.org/firefox-main/source/js/src/jit/WarpBuilder.cpp"><code>js/src/jit/WarpBuilder.cpp</code></a>: WarpMonkey: builds MIR from CacheIR snapshots</li><li><a href="https://searchfox.org/firefox-main/source/js/src/jit/CacheIR.cpp"><code>js/src/jit/CacheIR.cpp</code></a>: inline-cache IR</li><li><a href="https://searchfox.org/firefox-main/source/js/src/jit/BaselineCodeGen.cpp"><code>js/src/jit/BaselineCodeGen.cpp</code></a>: Baseline Interpreter + Compiler (shared code generator)</li><li><a href="https://searchfox.org/firefox-main/source/js/src/frontend/Stencil.h"><code>js/src/frontend/Stencil.h</code></a>: Stencil</li><li><a href="https://searchfox.org/firefox-main/source/js/src/gc/"><code>js/src/gc/</code></a>: the garbage collector</li></ul>
 <div class="takeaway"><span class="tag">Takeaway for frontend architecture</span>
 <ul>
   <li><b>Keep data shapes consistent.</b> Create objects with all fields in a fixed order (constructors, factories, TypeScript types). Frameworks do this internally: React's Fiber nodes all have the same fields for exactly this reason.</li>

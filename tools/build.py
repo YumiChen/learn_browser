@@ -30,7 +30,7 @@ PAGES = [
         ("react", "React: Fiber, lanes & Scheduler"),
         ("vue", "Vue 3: reactivity & scheduler"),
         ("angular", "Angular: zones, signals & zoneless"),
-        ("solid", "Solid: fine-grained reactivity"),
+        ("solid", "Solid 2.0: fine-grained reactivity"),
     ]),
 ]
 
@@ -40,12 +40,12 @@ SHELL = """<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title} — Learn Browser</title>
-<link rel="stylesheet" href="../styles.css">
+<link rel="stylesheet" href="../styles.css?v=3">
 </head>
 <body>
 <header class="top">
   <a class="brand" href="../index.html">Learn&nbsp;Browser</a>
-  <nav><a href="../index.html">Home</a><a href="../index.html#frameworks">Frameworks</a><a href="../index.html#lessons">Design Lessons</a></nav>
+  <nav><a href="../index.html">Home</a>{menu}<a href="../index.html#lessons">Design Lessons</a></nav>
   <button id="theme" aria-label="Toggle dark mode">◐</button>
 </header>
 <div class="layout-deep">
@@ -57,10 +57,18 @@ SHELL = """<!DOCTYPE html>
 <div class="pager">{prev}{next}</div>
 </main>
 </div>
-<script src="../app.js"></script>
+<script src="../app.js?v=3"></script>
 </body>
 </html>
 """
+
+
+def menu(prefix):
+    cols = "".join(
+        "<div><h4>%s</h4>%s</div>" % (g, "".join(f'<a href="{prefix}{s}.html">{t}</a>' for s, t in items))
+        for g, items in PAGES
+    )
+    return f'<details class="dd"><summary>Deep Dives (16) ▾</summary><div class="dd-panel">{cols}</div></details>'
 
 
 def main():
@@ -81,7 +89,7 @@ def main():
             next_ = f'<a href="{flat[i+1][1]}.html">{flat[i+1][2]} →</a>'
         body = (ROOT / "content" / f"{slug}.html").read_text()
         (ROOT / "deep" / f"{slug}.html").write_text(
-            SHELL.format(title=title, group=group, sidebar=sidebar, body=body, prev=prev, next=next_)
+            SHELL.format(menu=menu(""), title=title, group=group, sidebar=sidebar, body=body, prev=prev, next=next_)
         )
     print(f"Built {len(flat)} pages")
 

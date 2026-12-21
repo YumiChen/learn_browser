@@ -25,14 +25,15 @@ function Template(rf, ctx) {
 <p><code>signal()</code>, <code>computed()</code>, <code>effect()</code>, <code>linkedSignal()</code>, and <code>resource()</code> form a reactive graph (<code>packages/core/primitives/signals</code>). When a template reads a signal, its view becomes a <b>reactive consumer</b>. A signal write marks that view for refresh, and its ancestors get a flag that says "a descendant needs checking", so CD visits the path without re-checking unrelated OnPush views.</p>
 
 <h2>Zoneless scheduling</h2>
-<p>With <code>provideZonelessChangeDetection()</code> (the default in new projects in recent versions), nothing is patched. The <code>ChangeDetectionSchedulerImpl</code> is notified by:</p>
+<p><b>Zoneless is the default</b>: <code>createApplication</code>/<code>bootstrapApplication</code> install <code>provideZonelessChangeDetectionInternal()</code> (<code>packages/core/src/application/create_application.ts</code>). Apps opt back into Zone.js with <code>provideZoneChangeDetection()</code>. Nothing is patched. <code>ChangeDetectionSchedulerImpl</code> (<code>zoneless_scheduling_impl.ts</code>) receives a <code>NotificationSource</code>, such as <code>MarkForCheck</code>, <code>SetInput</code>, <code>Listener</code>, <code>ViewAttached</code>, <code>RootEffect</code>, <code>ViewEffect</code>, <code>DeferBlockStateUpdate</code>, or <code>PendingTaskRemoved</code>. In practice it is notified by:</p>
 <ul>
   <li>signal writes read by templates,</li>
   <li><code>markForCheck()</code> (also called by <code>AsyncPipe</code>),</li>
   <li>template/host listener events,</li>
   <li>attaching or detaching views, and setting inputs with <code>ComponentRef.setInput</code>.</li>
 </ul>
-<p>It then schedules one <code>ApplicationRef.tick()</code> using a <b>race between <code>setTimeout</code> and <code>requestAnimationFrame</code></b>: whichever fires first runs CD and cancels the other. Many notifications in one task collapse into one tick, and the DOM is ready by the next frame, even in background tabs where rAF is paused.</p>
+<p>It then schedules one <code>ApplicationRef.tick()</code> using <code>scheduleCallbackWithRafRace</code> (<code>packages/core/src/util/callback_scheduler.ts</code>), a <b>race between <code>setTimeout</code> and <code>requestAnimationFrame</code></b>. The source explains why: rAF makes CD run ahead of a repaint, while setTimeout covers cases where rAF is slow or paused. Under resource pressure, rAF can even fire before setTimeout.</p>
+<p>The effect is: whichever fires first runs CD and cancels the other. Many notifications in one task collapse into one tick, and the DOM is ready by the next frame, even in background tabs where rAF is paused.</p>
 
 <h2>Render hooks: read/write phases</h2>
 <pre><code>afterNextRender({
@@ -45,6 +46,9 @@ function Template(rf, ctx) {
 <h2>Hydration and defer</h2>
 <p><code>@defer</code> blocks lazy-load parts of a template on triggers (viewport, idle, interaction). Incremental hydration hydrates deferred blocks only when triggered, and event replay captures clicks that happen before hydration.</p>
 
+
+<h2>Read the source</h2>
+<ul><li><a href="https://github.com/angular/angular/blob/main/packages/core/src/change_detection/scheduling/zoneless_scheduling_impl.ts"><code>packages/core/src/change_detection/scheduling/zoneless_scheduling_impl.ts</code></a>: the zoneless scheduler</li><li><a href="https://github.com/angular/angular/blob/main/packages/core/src/change_detection/scheduling/zoneless_scheduling.ts"><code>packages/core/src/change_detection/scheduling/zoneless_scheduling.ts</code></a>: <code>NotificationSource</code></li><li><a href="https://github.com/angular/angular/blob/main/packages/core/src/util/callback_scheduler.ts"><code>packages/core/src/util/callback_scheduler.ts</code></a>: <code>scheduleCallbackWithRafRace</code></li><li><a href="https://github.com/angular/angular/blob/main/packages/core/src/change_detection/scheduling/ng_zone_scheduling.ts"><code>packages/core/src/change_detection/scheduling/ng_zone_scheduling.ts</code></a>: <code>provideZoneChangeDetection</code></li><li><a href="https://github.com/angular/angular/blob/main/packages/core/src/render3/after_render/hooks.ts"><code>packages/core/src/render3/after_render/hooks.ts</code></a>: <code>afterNextRender</code> phases</li><li><a href="https://github.com/angular/angular/blob/main/packages/core/primitives/signals/"><code>packages/core/primitives/signals/</code></a>: the signal graph</li></ul>
 <div class="takeaway"><span class="tag">Takeaway for frontend architecture</span>
 <ul>
   <li><b>Implicit global triggers don't scale.</b> Zone.js "just works" but makes performance hard to reason about. Explicit notifications (signals, <code>markForCheck</code>) are more predictable.</li>

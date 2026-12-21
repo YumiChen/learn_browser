@@ -1,55 +1,109 @@
-<p class="lead">Solid (<a href="https://github.com/solidjs/solid">solidjs/solid</a>) has no virtual DOM and no re-rendering. Components run <b>once</b> to build DOM and wire up a reactive graph, and after that, signals update individual text nodes and attributes directly.</p>
+<p class="lead">Solid (<a href="https://github.com/solidjs/solid">solidjs/solid</a>) has no virtual DOM and no re-rendering. Components run <b>once</b> to build DOM and wire up a reactive graph, and after that, signals update individual text nodes and attributes directly. This page describes <b>Solid 2.0</b> (the repo's <code>main</code> branch, <code>solid-js@2.0.x</code>), which changed <i>when</i> updates happen compared with 1.x.</p>
+
+<h2>Repository layout (2.0)</h2>
+<table>
+<tr><th>Package</th><th>Role</th></tr>
+<tr><td><code>packages/signals</code> (<code>@solidjs/signals</code>)</td><td>The reactive core: graph, scheduler (<code>src/core/scheduler.ts</code>), effects, async, stores</td></tr>
+<tr><td><code>packages/solid</code> (<code>solid-js</code>)</td><td>Components, control flow, context. Re-exports the signals API.</td></tr>
+<tr><td><code>packages/web</code></td><td>The DOM renderer: <code>render</code>, hydration, delegated events (<code>src/client.ts</code>)</td></tr>
+<tr><td><code>packages/compiler</code>, <code>babel-plugin</code></td><td>JSX → template cloning + fine-grained bindings</td></tr>
+<tr><td><code>documentation/solid-2.0/</code></td><td>Design RFCs and <code>MIGRATION.md</code></td></tr>
+</table>
 
 <h2>Compiled JSX</h2>
 <pre><code>function Counter() {
   const [count, setCount] = createSignal(0);
-  return &lt;button onClick={() =&gt; setCount(count() + 1)}&gt;Clicks: {count()}&lt;/button&gt;;
+  return &lt;button onClick={() =&gt; setCount(c =&gt; c + 1)}&gt;Clicks: {count()}&lt;/button&gt;;
 }
-// compiles (via dom-expressions) to roughly:
+// compiles roughly to:
 const _tmpl = template(`&lt;button&gt;Clicks: `);
 function Counter() {
   const [count, setCount] = createSignal(0);
-  const el = _tmpl.cloneNode(true);           // fast DOM cloning
-  el.$$click = () =&gt; setCount(count() + 1);    // delegated event
-  insert(el, count, null);                     // an effect bound to ONE text node
+  const el = _tmpl();                          // clone a pre-parsed template
+  el.$$click = () =&gt; setCount(c =&gt; c + 1);     // delegated event
+  insert(el, count);                           // a render effect bound to ONE text node
   return el;
 }</code></pre>
-<p>The component function is a setup function. Destructuring props or reading a signal outside a tracking scope breaks reactivity, the most common Solid mistake.</p>
+<p>The component function is a setup function. In 2.0, reading a signal or a reactive prop at the top level of a component body (including destructuring props) <b>warns in dev</b>, because it won't update. Read it in JSX or a memo, or wrap a deliberate one-time read in <code>untrack</code>.</p>
 
 <h2>The reactive graph</h2>
 <ul>
-  <li><b>Signals</b>: source values with a list of observers.</li>
-  <li><b>Memos</b> (<code>createMemo</code>): derived values that are both observers and sources. They are cached and recompute only when inputs change.</li>
-  <li><b>Effects</b>: leaf observers that perform side effects (including the DOM bindings the compiler generates).</li>
-  <li><b>Owners</b>: a tree of computations used for cleanup (<code>onCleanup</code>) and context. When a parent effect re-runs, child computations are disposed.</li>
+  <li><b>Signals</b>: source values. <code>createSignal(fn)</code> also gives a <i>writable derived</i> signal.</li>
+  <li><b>Memos</b> (<code>createMemo</code>): cached derived values that recompute only when inputs change. <code>createComputed</code> was removed in 2.0.</li>
+  <li><b>Effects</b>: in 2.0, an effect is <b>split</b> into a <i>compute</i> function (tracks dependencies) and an <i>effect</i> function (does the side effect):
+<pre><code>createEffect(
+  () =&gt; userId(),                         // compute: tracked
+  id =&gt; {                                  // effect: untracked side effect
+    const ctrl = new AbortController();
+    fetch(`/users/${id}`, { signal: ctrl.signal });
+    return () =&gt; ctrl.abort();             // cleanup before next run
+  }
+);</code></pre>
+  All compute halves run before any effect halves, so the full dependency picture (including pending async) is known before side effects fire.</li>
+  <li><b>Owners</b>: a tree of computations used for cleanup and context. Disposing a parent disposes its children.</li>
+  <li><b>No writes in owned scope:</b> setting a signal inside a component body, memo, or effect compute <b>throws in dev</b>. Writes belong in event handlers, effect callbacks, or <code>onSettled</code>.</li>
 </ul>
-<p>Updates use a <b>push-pull</b> algorithm: a write marks downstream nodes STALE or PENDING, and then nodes are updated in a topological order so each runs at most once. There are no "glitches": you never see a memo with half-updated inputs.</p>
 
 <h2>Timing and the event loop</h2>
+<p>Solid 1.x propagated a write <b>synchronously</b> (with <code>batch()</code> to group writes). <b>Solid 2.0 switched to microtask batching</b>, aligning with Vue. From <code>packages/signals/src/core/scheduler.ts</code>:</p>
+<pre><code>export function schedule() {
+  if (halted) { notifyHalted(); return; }
+  if (scheduled) return;
+  scheduled = true;
+  if (!syncDepth &amp;&amp; !globalQueue._running) {
+    queueMicrotask(flush);
+  }
+}</code></pre>
 <table>
-<tr><th>Primitive</th><th>When it runs</th></tr>
-<tr><td><code>setSignal(v)</code></td><td><b>Synchronously</b>. Downstream memos and the DOM update before <code>setSignal</code> returns (outside a batch).</td></tr>
-<tr><td><code>batch(fn)</code></td><td>Defers propagation until <code>fn</code> returns. In 1.x, it's applied automatically inside event handlers, effects, and other updates.</td></tr>
-<tr><td><code>createRenderEffect</code>, <code>createComputed</code></td><td>Immediately during creation and updates (this is how DOM bindings update)</td></tr>
-<tr><td><code>createEffect</code></td><td>After the current render or update queue completes, still synchronously and before paint</td></tr>
-<tr><td><code>onMount</code></td><td>A <code>createEffect</code> that tracks nothing: once, after initial render</td></tr>
+<tr><th>API</th><th>When it runs (2.0)</th></tr>
+<tr><td><code>setSignal(v)</code></td><td>Queues the write and schedules a microtask <code>flush</code>. Reads keep returning the <b>committed</b> value until then.</td></tr>
+<tr><td><code>flush()</code> / <code>flush(fn)</code></td><td>Applies pending updates synchronously, e.g. to <code>focus()</code> an element right after showing it. <code>batch</code> is removed.</td></tr>
+<tr><td><code>createRenderEffect</code></td><td>During the flush. This is how DOM bindings update.</td></tr>
+<tr><td><code>createEffect</code></td><td>Effect halves after render effects, in the same flush, before the browser paints</td></tr>
+<tr><td><code>onSettled</code></td><td>Replaces <code>onMount</code>. Runs once things have settled, including pending async.</td></tr>
+<tr><td><code>onFlush(fn)</code></td><td>Runs right after the pending flush and before paint, as its own update</td></tr>
 </table>
-<p>So Solid does <b>not</b> use microtasks or tasks for normal updates. The work is so small (only the affected nodes) that synchronous updating is cheap and keeps the DOM always consistent with state. The trade-off is that there's no interruptible rendering: a long synchronous computation in an effect blocks just like any JS.</p>
+<pre><code>function handleSubmit() {
+  setSubmitted(true);
+  flush();            // apply now
+  inputRef.focus();   // DOM is up to date
+}</code></pre>
+<p>Updates still touch only the affected nodes. The microtask hop just coalesces many writes into one consistent pass. Like Vue, Solid doesn't time-slice: a long synchronous computation still blocks the main thread.</p>
 
-<h2>Async: resources, Suspense, transitions</h2>
+<h2>Async: Loading, actions, optimistic UI</h2>
 <ul>
-  <li><code>createResource(source, fetcher)</code> gives a signal-like accessor plus <code>loading</code>/<code>error</code>. Reading it inside <code>&lt;Suspense&gt;</code> registers with the boundary.</li>
-  <li><code>startTransition</code>/<code>useTransition</code> apply updates in a <i>forked</i> state while resources load, then commit them together, so the old UI stays visible.</li>
-  <li>Control-flow components (<code>&lt;For&gt;</code>, <code>&lt;Show&gt;</code>, <code>&lt;Switch&gt;</code>) handle keyed list reconciliation and conditional DOM efficiently.</li>
+  <li>Async is <b>first-class in computations</b>: a memo can return a promise, and readers suspend. <code>createResource</code> is replaced by async computations.</li>
+  <li><code>&lt;Loading&gt;</code> and <code>&lt;Errored&gt;</code> replace <code>Suspense</code> and <code>ErrorBoundary</code>. <code>&lt;Reveal&gt;</code> replaces <code>SuspenseList</code>.</li>
+  <li><code>isPending(fn)</code> distinguishes "first load" from "refreshing". <code>latest(fn)</code> peeks at in-flight values. <code>refresh()</code> re-runs sources.</li>
+  <li><code>action(function* () { … })</code> with <code>createOptimistic</code> covers mutations with optimistic updates.</li>
+  <li>The scheduler tracks <b>lanes</b> (<code>src/core/lanes.ts</code>), so independent async updates don't block each other. This is conceptually close to React's transitions.</li>
 </ul>
 
 <h2>Stores</h2>
-<p><code>createStore</code> wraps nested objects in Proxies with a signal per property, read lazily. <code>setStore("todos", i, "done", true)</code> uses a path to update one leaf, and <code>reconcile</code> diffs immutable data (e.g., from an API) into the store so only changed leaves notify.</p>
+<p><code>createStore</code> wraps nested objects in Proxies with a signal per property. In 2.0, setters are <b>draft-first</b> (the old <code>produce</code> style is now the default): <code>setStore(s =&gt; { s.todos[i].done = true })</code>. <code>snapshot(store)</code> replaces <code>unwrap</code>.</p>
+
+<h2>Migrating from 1.x — what changes for scheduling</h2>
+<table>
+<tr><th>1.x</th><th>2.0</th></tr>
+<tr><td>Synchronous propagation, <code>batch()</code></td><td>Microtask batching, <code>flush()</code></td></tr>
+<tr><td><code>createEffect(fn)</code></td><td><code>createEffect(compute, effect)</code></td></tr>
+<tr><td><code>onMount</code></td><td><code>onSettled</code></td></tr>
+<tr><td><code>Suspense</code>, <code>ErrorBoundary</code>, <code>createResource</code></td><td><code>Loading</code>, <code>Errored</code>, async memos</td></tr>
+<tr><td><code>Index</code> + <code>For</code></td><td><code>For</code> handles both keying modes</td></tr>
+</table>
+
+<h2>Read the source</h2>
+<ul>
+  <li><a href="https://github.com/solidjs/solid/blob/main/packages/signals/src/core/scheduler.ts">packages/signals/src/core/scheduler.ts</a>: <code>schedule</code>, <code>flush</code>, effect queues</li>
+  <li><a href="https://github.com/solidjs/solid/blob/main/packages/signals/src/signals.ts">packages/signals/src/signals.ts</a>: public API with JSDoc examples</li>
+  <li><a href="https://github.com/solidjs/solid/blob/main/documentation/solid-2.0/01-reactivity-batching-effects.md">documentation/solid-2.0/01-reactivity-batching-effects.md</a>: the design rationale</li>
+  <li><a href="https://github.com/solidjs/solid/blob/main/documentation/solid-2.0/MIGRATION.md">documentation/solid-2.0/MIGRATION.md</a></li>
+</ul>
 
 <div class="takeaway"><span class="tag">Takeaway for frontend architecture</span>
 <ul>
-  <li><b>Fine-grained updates remove the need for memoization tricks,</b> but you must understand tracking scopes. Teach the team "components run once".</li>
-  <li><b>Derive, don't sync.</b> Memos make derived state explicit and glitch-free. Avoid effects that copy one signal into another.</li>
-  <li><b>Ownership trees make cleanup automatic.</b> Tie subscriptions, timers, and listeners to an owner (component or scope) so disposal can't be forgotten.</li>
+  <li><b>Even fine-grained systems benefit from batching.</b> Solid moved from synchronous to microtask flushing so async boundaries and consistent reads work. Coalescing writes is a near-universal win.</li>
+  <li><b>Separate "what changed" from "what to do about it".</b> Split effects (track first, act later) are a good pattern for any reactive or event-driven code.</li>
+  <li><b>Forbid writes during derivation.</b> "No writes in owned scope" removes feedback loops. Apply the same rule to selectors and computed values in any store.</li>
   <li><b>Signals are converging across frameworks</b> (Angular, Vue's reactivity, Preact, the TC39 Signals proposal). Model high-frequency state as signals, and keep page structure in components.</li>
 </ul></div>

@@ -67,3 +67,8 @@ document.getElementById("real").addEventListener("click", () => {
 });
 reset();
 }
+document.addEventListener("click", e => {
+  for (const d of document.querySelectorAll("details.dd[open]")) {
+    if (!d.contains(e.target)) d.open = false;
+  }
+});

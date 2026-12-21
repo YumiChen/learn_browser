@@ -38,6 +38,9 @@ for (const el of items) el.style.width = w + "px";</code></pre>
 <h2>Containment and content-visibility</h2>
 <p><code>content-visibility: auto</code> tells Gecko it may skip layout and painting for off-screen subtrees entirely, reserving space with <code>contain-intrinsic-size</code>. For long pages, this can cut rendering work dramatically, with no JS virtualization.</p>
 
+
+<h2>Read the source</h2>
+<ul><li><a href="https://searchfox.org/firefox-main/source/layout/base/PresShell.cpp"><code>layout/base/PresShell.cpp</code></a>: flushes and reflow scheduling</li><li><a href="https://searchfox.org/firefox-main/source/layout/base/nsCSSFrameConstructor.cpp"><code>layout/base/nsCSSFrameConstructor.cpp</code></a>: frame construction</li><li><a href="https://searchfox.org/firefox-main/source/layout/generic/nsIFrame.h"><code>layout/generic/nsIFrame.h</code></a>: the frame base class</li><li><a href="https://searchfox.org/firefox-main/source/layout/painting/RetainedDisplayListBuilder.cpp"><code>layout/painting/RetainedDisplayListBuilder.cpp</code></a>: retained display lists</li></ul>
 <div class="takeaway"><span class="tag">Takeaway for frontend architecture</span>
 <ul>
   <li><b>Separate reads from writes</b>. Wrap DOM-measuring code in a "measure" phase and DOM-writing code in a "mutate" phase (FastDOM style, or Angular's <code>afterNextRender</code> phases).</li>

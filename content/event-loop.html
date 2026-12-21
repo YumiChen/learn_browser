@@ -5,15 +5,22 @@
   <li><b>Pick a task</b> from one of the task queues. The browser chooses <i>which</i> queue: Gecko's TaskController prefers input and vsync over timers, for example.</li>
   <li>Run it to completion. Nothing interrupts JS, except that the page can be killed by the slow-script dialog.</li>
   <li><b>Microtask checkpoint:</b> run microtasks until the queue is empty, <i>including microtasks queued by microtasks</i>. An infinite <code>.then</code> chain starves rendering.</li>
-  <li><b>Update the rendering</b>, only if this is a rendering opportunity (the refresh driver ticked and the document is visible and needs painting):
+  <li><b>Update the rendering</b>, only if this is a rendering opportunity. Gecko runs these as <code>RenderingPhase</code>s, in this order (names from <code>sRenderingPhaseNames</code> in <code>layout/base/nsRefreshDriver.cpp</code>):
     <ol type="a">
-      <li>resize, scroll, and media-query events,</li>
-      <li>run animations and fire their events,</li>
-      <li><b>run <code>requestAnimationFrame</code> callbacks</b>,</li>
-      <li>flush style and layout, then run <b>ResizeObserver</b> (loop limited),</li>
-      <li><b>IntersectionObserver</b> updates,</li>
-      <li>paint (build the display list → WebRender).</li>
+      <li>Reveal</li>
+      <li>Flush autofocus candidates</li>
+      <li>Resize steps (<code>resize</code> events)</li>
+      <li>Scroll steps (<code>scroll</code>/<code>scrollend</code> events)</li>
+      <li>Evaluate media queries and report changes</li>
+      <li>Update animations and send events</li>
+      <li>Fullscreen steps</li>
+      <li><b>Animation and video frame callbacks</b>: <code>requestAnimationFrame</code> runs here</li>
+      <li><b>Layout, content-visibility and resize observers</b>: style and layout are flushed, then <code>ResizeObserver</code>s run (looping while they cause changes)</li>
+      <li>View transition operations</li>
+      <li><b>Update intersection observations</b></li>
+      <li><b>Paint</b>: build the display list → WebRender</li>
     </ol>
+    A phase is skipped when nothing requested it (<code>mRenderingPhasesNeeded</code>).
   </li>
   <li>If there's spare time before the next frame: run <b>requestIdleCallback</b>s with a deadline.</li>
 </ol>
@@ -21,11 +28,11 @@
 <h2>Gecko specifics</h2>
 <table>
 <tr><th>Concept</th><th>Gecko</th></tr>
-<tr><td>Event loop</td><td>The main thread's <code>nsThread</code> event queue, with <code>TaskController</code> priorities</td></tr>
-<tr><td>Microtask queue</td><td><code>CycleCollectedJSContext</code>. Checkpoints run via <code>nsAutoMicroTask</code>/<code>AutoEntryScript</code> when the script stack empties.</td></tr>
+<tr><td>Event loop</td><td>The main thread's <code>nsThread</code> event queue, with <code>TaskController</code> and <code>EventQueuePriority</code> (see <a href="xpcom.html">XPCOM</a>)</td></tr>
+<tr><td>Microtask queue</td><td><code>CycleCollectedJSContext</code>, which implements SpiderMonkey's <code>JS::JobQueue</code>. <code>PerformMicroTaskCheckPoint()</code> runs when the script stack empties.</td></tr>
 <tr><td>Rendering opportunity</td><td><code>nsRefreshDriver::Tick</code>, driven by a vsync source (<code>VsyncDispatcher</code>), usually 60–120Hz</td></tr>
 <tr><td>rAF</td><td>Refresh-driver observers. In background tabs they don't run at all.</td></tr>
-<tr><td>setTimeout</td><td><code>TimeoutManager</code>: clamps nested timers to 4ms, and throttles background tabs to ≥1s (with budget-based throttling for trackers)</td></tr>
+<tr><td>setTimeout</td><td><code>TimeoutManager</code> (<code>dom/base/TimeoutManager.cpp</code>). Past the nesting level <code>dom.clamp_timeout_nesting_level</code>, delays are clamped to <code>dom.min_timeout_value</code> (4ms). Background tabs use <code>dom.min_background_timeout_value</code> (1000ms), plus budget-based throttling.</td></tr>
 <tr><td>Idle callbacks</td><td>Idle queue. Run when the refresh driver predicts free time before the next vsync.</td></tr>
 </table>
 
@@ -49,6 +56,9 @@
   }
 }</code></pre>
 
+
+<h2>Read the source</h2>
+<ul><li><a href="https://searchfox.org/firefox-main/source/layout/base/nsRefreshDriver.cpp"><code>layout/base/nsRefreshDriver.cpp</code></a>: <code>Tick</code>, rendering phases, <code>RunFrameRequestCallbacks</code></li><li><a href="https://searchfox.org/firefox-main/source/dom/base/TimeoutManager.cpp"><code>dom/base/TimeoutManager.cpp</code></a>: timer clamping and throttling</li><li><a href="https://searchfox.org/firefox-main/source/xpcom/base/CycleCollectedJSContext.cpp"><code>xpcom/base/CycleCollectedJSContext.cpp</code></a>: microtask checkpoint</li><li><a href="https://searchfox.org/firefox-main/source/modules/libpref/init/StaticPrefList.yaml"><code>modules/libpref/init/StaticPrefList.yaml</code></a>: <code>dom.min_timeout_value</code> and friends</li></ul>
 <div class="takeaway"><span class="tag">Takeaway for frontend architecture</span>
 <ul>
   <li><b>Microtasks batch, tasks yield, rAF paints.</b> Choosing between them is the core design decision of every framework scheduler. See how <a href="react.html">React</a>, <a href="vue.html">Vue</a>, <a href="angular.html">Angular</a>, and <a href="solid.html">Solid</a> choose.</li>

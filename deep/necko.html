@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Networking: Necko — Learn Browser</title>
-<link rel="stylesheet" href="../styles.css">
+<link rel="stylesheet" href="../styles.css?v=3">
 </head>
 <body>
 <header class="top">
   <a class="brand" href="../index.html">Learn&nbsp;Browser</a>
-  <nav><a href="../index.html">Home</a><a href="../index.html#frameworks">Frameworks</a><a href="../index.html#lessons">Design Lessons</a></nav>
+  <nav><a href="../index.html">Home</a><details class="dd"><summary>Deep Dives (16) ▾</summary><div class="dd-panel"><div><h4>Firefox Desktop</h4><a href="process-model.html">Process model: Electrolysis & Fission</a><a href="xpcom.html">XPCOM, threads & event queues</a><a href="browser-ui.html">The browser UI (front-end)</a><a href="dom.html">DOM & HTML parsing</a><a href="stylo.html">Style: Stylo (CSS engine)</a><a href="layout.html">Layout: frame tree & reflow</a><a href="webrender.html">Graphics: WebRender & APZ</a><a href="spidermonkey.html">SpiderMonkey JS engine</a><a href="necko.html">Networking: Necko</a></div><div><h4>Firefox Mobile</h4><a href="android.html">Android: Fenix, Android Components, GeckoView</a><a href="ios.html">iOS: Firefox on WebKit</a></div><div><h4>Event Loop</h4><a href="event-loop.html">The event loop in Gecko</a></div><div><h4>Frameworks</h4><a href="react.html">React: Fiber, lanes & Scheduler</a><a href="vue.html">Vue 3: reactivity & scheduler</a><a href="angular.html">Angular: zones, signals & zoneless</a><a href="solid.html">Solid 2.0: fine-grained reactivity</a></div></div></details><a href="../index.html#lessons">Design Lessons</a></nav>
   <button id="theme" aria-label="Toggle dark mode">◐</button>
 </header>
 <div class="layout-deep">
-<aside class="sidebar"><h4>Firefox Desktop</h4><ul><li><a href="process-model.html">Process model: Electrolysis & Fission</a></li><li><a href="xpcom.html">XPCOM, threads & event queues</a></li><li><a href="browser-ui.html">The browser UI (front-end)</a></li><li><a href="dom.html">DOM & HTML parsing</a></li><li><a href="stylo.html">Style: Stylo (CSS engine)</a></li><li><a href="layout.html">Layout: frame tree & reflow</a></li><li><a href="webrender.html">Graphics: WebRender & APZ</a></li><li><a href="spidermonkey.html">SpiderMonkey JS engine</a></li><li><a href="necko.html" class="current">Networking: Necko</a></li></ul><h4>Firefox Mobile</h4><ul><li><a href="android.html">Android: Fenix, Android Components, GeckoView</a></li><li><a href="ios.html">iOS: Firefox on WebKit</a></li></ul><h4>Event Loop</h4><ul><li><a href="event-loop.html">The event loop in Gecko</a></li></ul><h4>Frameworks</h4><ul><li><a href="react.html">React: Fiber, lanes & Scheduler</a></li><li><a href="vue.html">Vue 3: reactivity & scheduler</a></li><li><a href="angular.html">Angular: zones, signals & zoneless</a></li><li><a href="solid.html">Solid: fine-grained reactivity</a></li></ul></aside>
+<aside class="sidebar"><h4>Firefox Desktop</h4><ul><li><a href="process-model.html">Process model: Electrolysis & Fission</a></li><li><a href="xpcom.html">XPCOM, threads & event queues</a></li><li><a href="browser-ui.html">The browser UI (front-end)</a></li><li><a href="dom.html">DOM & HTML parsing</a></li><li><a href="stylo.html">Style: Stylo (CSS engine)</a></li><li><a href="layout.html">Layout: frame tree & reflow</a></li><li><a href="webrender.html">Graphics: WebRender & APZ</a></li><li><a href="spidermonkey.html">SpiderMonkey JS engine</a></li><li><a href="necko.html" class="current">Networking: Necko</a></li></ul><h4>Firefox Mobile</h4><ul><li><a href="android.html">Android: Fenix, Android Components, GeckoView</a></li><li><a href="ios.html">iOS: Firefox on WebKit</a></li></ul><h4>Event Loop</h4><ul><li><a href="event-loop.html">The event loop in Gecko</a></li></ul><h4>Frameworks</h4><ul><li><a href="react.html">React: Fiber, lanes & Scheduler</a></li><li><a href="vue.html">Vue 3: reactivity & scheduler</a></li><li><a href="angular.html">Angular: zones, signals & zoneless</a></li><li><a href="solid.html">Solid 2.0: fine-grained reactivity</a></li></ul></aside>
 <main class="deep">
 <p class="crumb">Firefox Desktop</p>
 <h1>Networking: Necko</h1>
@@ -39,6 +39,9 @@
 <h2>Privacy features</h2>
 <p>Enhanced Tracking Protection classifies URLs against tracker lists and blocks or restricts them. Cookies are partitioned per top-level site by default. These policies sit in Necko and in anti-tracking (<code>toolkit/components/antitracking/</code>).</p>
 
+
+<h2>Read the source</h2>
+<ul><li><a href="https://searchfox.org/firefox-main/source/netwerk/protocol/http/HttpChannelChild.cpp"><code>netwerk/protocol/http/HttpChannelChild.cpp</code></a>: content-side channel</li><li><a href="https://searchfox.org/firefox-main/source/netwerk/protocol/http/HttpChannelParent.cpp"><code>netwerk/protocol/http/HttpChannelParent.cpp</code></a>: parent-side channel</li><li><a href="https://searchfox.org/firefox-main/source/netwerk/protocol/http/Http3Session.cpp"><code>netwerk/protocol/http/Http3Session.cpp</code></a>: HTTP/3 on top of <code>neqo</code></li><li><a href="https://searchfox.org/firefox-main/source/third_party/rust/neqo-http3/"><code>third_party/rust/neqo-http3/</code></a>: QUIC/HTTP3 in Rust</li><li><a href="https://searchfox.org/firefox-main/source/netwerk/cache2/"><code>netwerk/cache2/</code></a>: the HTTP cache</li></ul>
 <div class="takeaway"><span class="tag">Takeaway for frontend architecture</span>
 <ul>
   <li><b>Stream, don't wait.</b> Necko's start → data* → stop model is why streaming HTML and server components (React <code>renderToPipeableStream</code>, Suspense) are effective: the browser can parse and render as bytes arrive.</li>
@@ -51,6 +54,6 @@
 <div class="pager"><a href="spidermonkey.html">← SpiderMonkey JS engine</a><a href="android.html">Android: Fenix, Android Components, GeckoView →</a></div>
 </main>
 </div>
-<script src="../app.js"></script>
+<script src="../app.js?v=3"></script>
 </body>
 </html>

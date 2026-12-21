@@ -43,6 +43,9 @@ customElements.define("moz-example", MozExample);</code></pre>
 <li><b>Jest / Storybook</b>: for parts like New Tab and reusable components.</li>
 </ul>
 
+
+<h2>Read the source</h2>
+<ul><li><a href="https://searchfox.org/firefox-main/source/browser/base/content/browser.xhtml"><code>browser/base/content/browser.xhtml</code></a>: the main window</li><li><a href="https://searchfox.org/firefox-main/source/browser/components/urlbar/"><code>browser/components/urlbar/</code></a>: a well-documented feature folder</li><li><a href="https://searchfox.org/firefox-main/source/toolkit/content/widgets/"><code>toolkit/content/widgets/</code></a>: reusable components (<code>moz-*</code>)</li><li><a href="https://searchfox.org/firefox-main/source/browser/extensions/newtab/"><code>browser/extensions/newtab/</code></a>: New Tab (React + Redux)</li></ul>
 <div class="takeaway"><span class="tag">Takeaway for frontend architecture</span>
 <ul>
   <li><b>Design tokens are an API.</b> Firefox forbids raw colors in components and lints for it. Token layers (base → semantic → component) let themes, high-contrast modes, and dark mode work without touching components.</li>

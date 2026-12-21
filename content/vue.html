@@ -17,21 +17,30 @@
 
 <h2>The scheduler (<code>runtime-core/src/scheduler.ts</code>)</h2>
 <p>A trigger doesn't re-render immediately. The component's effect has a scheduler that calls <code>queueJob(instance.update)</code>:</p>
-<pre><code>function queueJob(job) {
-  if (!(job.flags &amp; QUEUED)) {          // dedupe: 100 writes → 1 render
-    insert job into queue sorted by job.id   // parent id &lt; child id
-    queueFlush();
+<pre><code>// packages/runtime-core/src/scheduler.ts (Vue 3.5)
+export function queueJob(job: SchedulerJob): void {
+  if (!(job.flags! &amp; SchedulerJobFlags.QUEUED)) {     // dedupe: 100 writes → 1 render
+    const jobId = getId(job)
+    const lastJob = queue[queue.length - 1]
+    if (!lastJob || (!(job.flags! &amp; SchedulerJobFlags.PRE) &amp;&amp; jobId &gt;= getId(lastJob))) {
+      queue.push(job)                                  // fast path
+    } else {
+      queue.splice(findInsertionIndex(jobId), 0, job)  // keep sorted by id
+    }
+    job.flags! |= SchedulerJobFlags.QUEUED
+    queueFlush()
   }
 }
 function queueFlush() {
-  if (!currentFlushPromise)
-    currentFlushPromise = resolvedPromise.then(flushJobs);   // microtask!
+  if (!currentFlushPromise) {
+    currentFlushPromise = resolvedPromise.then(flushJobs)   // microtask!
+  }
 }</code></pre>
-<p><code>flushJobs</code> runs in this order:</p>
+<p>There is <b>one queue</b>, sorted by component id with binary search (<code>findInsertionIndex</code>). Jobs flagged <code>PRE</code> (watchers with <code>flush: 'pre'</code>, the default) are inserted <i>before</i> the update job of the same component, so they see new state before that component re-renders. <code>flushJobs</code> then:</p>
 <ol>
-  <li><b>pre jobs</b>: watchers with <code>flush: 'pre'</code> (the default), so they see new state before the DOM changes,</li>
-  <li><b>component updates</b>, parents first (sorted by id), so a child removed by its parent is never updated pointlessly,</li>
-  <li><b>post-flush callbacks</b>: <code>onMounted</code>, <code>onUpdated</code>, <code>flush: 'post'</code> watchers, template ref updates.</li>
+  <li>runs the queue in order: parents before children, each pre watcher just before its component, skipping <code>DISPOSED</code> jobs (so a child its parent unmounted is never updated pointlessly),</li>
+  <li>calls <code>flushPostFlushCbs</code>: <code>onMounted</code>, <code>onUpdated</code>, <code>flush: 'post'</code> watchers, template ref updates,</li>
+  <li>loops again if more jobs were queued meanwhile.</li>
 </ol>
 <p><code>nextTick()</code> simply returns <code>currentFlushPromise</code>. That's why <code>await nextTick()</code> gives you the patched DOM.</p>
 
@@ -47,9 +56,12 @@ function queueFlush() {
   <li><b>Static hoisting:</b> nodes with no bindings are created once and reused.</li>
   <li><b>Patch flags:</b> <code>&lt;div :class="c"&gt;</code> is compiled with a CLASS flag, so the patch step only compares the class.</li>
   <li><b>Block tree:</b> dynamic descendants are collected into a flat array, so diffing skips static structure entirely.</li>
-  <li><b>Vapor mode</b> (opt-in): compiles templates to direct DOM operations + effects, with no VDOM, similar to Solid.</li>
+  <li><b>Vapor mode</b>: compiles templates to direct DOM operations + effects, with no VDOM, similar to Solid. It is developed on the <code>minor</code> branch (Vue 3.6, with <code>runtime-vapor</code>). The current stable <code>main</code> (3.5.x) doesn't include it yet.</li>
 </ul>
 
+
+<h2>Read the source</h2>
+<ul><li><a href="https://github.com/vuejs/core/blob/main/packages/runtime-core/src/scheduler.ts"><code>packages/runtime-core/src/scheduler.ts</code></a>: <code>queueJob</code>, <code>flushJobs</code>, <code>nextTick</code></li><li><a href="https://github.com/vuejs/core/blob/main/packages/reactivity/src/effect.ts"><code>packages/reactivity/src/effect.ts</code></a>: <code>ReactiveEffect</code></li><li><a href="https://github.com/vuejs/core/blob/main/packages/reactivity/src/dep.ts"><code>packages/reactivity/src/dep.ts</code></a>: dependency tracking with version counters</li><li><a href="https://github.com/vuejs/core/blob/main/packages/runtime-core/src/renderer.ts"><code>packages/runtime-core/src/renderer.ts</code></a>: VDOM patching</li><li><a href="https://github.com/vuejs/core/blob/main/packages/compiler-core/src/transforms/"><code>packages/compiler-core/src/transforms/</code></a>: patch flags and hoisting</li></ul>
 <div class="takeaway"><span class="tag">Takeaway for frontend architecture</span>
 <ul>
   <li><b>Dedupe and sort your work queue.</b> "100 writes → 1 render, parents before children" is useful anywhere: batching API saves, recomputing derived data.</li>

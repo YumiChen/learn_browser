@@ -29,18 +29,30 @@ interface nsIExampleService : nsISupports {
 
 <h2>Prioritized main-thread queues</h2>
 <p>The main thread isn't a single FIFO. <code>PrioritizedEventQueue</code> keeps several queues and picks between them:</p>
+<p>The priorities come straight from <code>EVENT_QUEUE_PRIORITY_LIST</code> in <code>xpcom/threads/EventQueue.h</code>, highest first:</p>
 <table>
-<tr><th>Priority</th><th>Examples</th></tr>
-<tr><td>Control / Vsync</td><td>Refresh-driver ticks, so rendering isn't starved</td></tr>
-<tr><td>Input (high)</td><td>Keyboard and mouse events, boosted while the user is interacting</td></tr>
-<tr><td>MediumHigh / Normal</td><td>Most tasks: timers, network callbacks, postMessage</td></tr>
-<tr><td>Idle</td><td><code>requestIdleCallback</code>, GC and CC slices, deferred work</td></tr>
+<tr><th>Value</th><th>Priority</th><th>Used for</th></tr>
+<tr><td>11</td><td><code>Control</code></td><td>Internal control messages that must not be starved</td></tr>
+<tr><td>10</td><td><code>RenderBlocking</code></td><td>Work the next paint depends on</td></tr>
+<tr><td>9</td><td><code>InputHighest</code></td><td>The most urgent input (e.g. the first input after a pause)</td></tr>
+<tr><td>8</td><td><code>Vsync</code></td><td>Refresh-driver ticks, so rendering isn't starved</td></tr>
+<tr><td>7</td><td><code>InputHigh</code></td><td>Keyboard and mouse events while the user is interacting</td></tr>
+<tr><td>6</td><td><code>MediumHigh</code></td><td>Important non-input work</td></tr>
+<tr><td>5</td><td><code>Normal</code></td><td>Most tasks: network callbacks, postMessage, …</td></tr>
+<tr><td>4</td><td><code>InputLow</code></td><td>Input when it's deprioritized</td></tr>
+<tr><td>3</td><td><code>Low</code></td><td>Background work</td></tr>
+<tr><td>2</td><td><code>DeferredTimers</code></td><td>Timers that may be postponed (e.g. during page load)</td></tr>
+<tr><td>1</td><td><code>Idle</code></td><td><code>requestIdleCallback</code>, GC and CC slices</td></tr>
+<tr><td>0</td><td><code>Lowest</code></td><td>Work that can always wait</td></tr>
 </table>
 <p>Inside a content process, the <b>TaskController</b> unifies these queues and can also <i>deprioritize</i> background tabs, so their timers are throttled and they never get input priority.</p>
 
 <h2>Observer service</h2>
 <p><code>Services.obs</code> is a global pub/sub bus with string topics (<code>"quit-application"</code>, <code>"http-on-modify-request"</code>). It is easy to use and hard to trace, a lesson many app-wide event buses teach.</p>
 
+
+<h2>Read the source</h2>
+<ul><li><a href="https://searchfox.org/firefox-main/source/xpcom/threads/EventQueue.h"><code>xpcom/threads/EventQueue.h</code></a>: priority list</li><li><a href="https://searchfox.org/firefox-main/source/xpcom/threads/TaskController.h"><code>xpcom/threads/TaskController.h</code></a>: TaskController: one scheduler for all main-thread work</li><li><a href="https://searchfox.org/firefox-main/source/xpcom/base/CycleCollectedJSContext.h"><code>xpcom/base/CycleCollectedJSContext.h</code></a>: microtask queue (implements <code>JS::JobQueue</code>)</li><li><a href="https://searchfox.org/firefox-main/source/xpcom/base/nsCycleCollector.cpp"><code>xpcom/base/nsCycleCollector.cpp</code></a>: the cycle collector</li></ul>
 <div class="takeaway"><span class="tag">Takeaway for frontend architecture</span>
 <ul>
   <li><b>Interface definitions generate bindings.</b> XPIDL and WebIDL work like OpenAPI, GraphQL schemas, or tRPC: one source of truth, generated types on every side.</li>

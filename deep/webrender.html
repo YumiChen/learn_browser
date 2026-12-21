@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Graphics: WebRender & APZ — Learn Browser</title>
-<link rel="stylesheet" href="../styles.css">
+<link rel="stylesheet" href="../styles.css?v=3">
 </head>
 <body>
 <header class="top">
   <a class="brand" href="../index.html">Learn&nbsp;Browser</a>
-  <nav><a href="../index.html">Home</a><a href="../index.html#frameworks">Frameworks</a><a href="../index.html#lessons">Design Lessons</a></nav>
+  <nav><a href="../index.html">Home</a><details class="dd"><summary>Deep Dives (16) ▾</summary><div class="dd-panel"><div><h4>Firefox Desktop</h4><a href="process-model.html">Process model: Electrolysis & Fission</a><a href="xpcom.html">XPCOM, threads & event queues</a><a href="browser-ui.html">The browser UI (front-end)</a><a href="dom.html">DOM & HTML parsing</a><a href="stylo.html">Style: Stylo (CSS engine)</a><a href="layout.html">Layout: frame tree & reflow</a><a href="webrender.html">Graphics: WebRender & APZ</a><a href="spidermonkey.html">SpiderMonkey JS engine</a><a href="necko.html">Networking: Necko</a></div><div><h4>Firefox Mobile</h4><a href="android.html">Android: Fenix, Android Components, GeckoView</a><a href="ios.html">iOS: Firefox on WebKit</a></div><div><h4>Event Loop</h4><a href="event-loop.html">The event loop in Gecko</a></div><div><h4>Frameworks</h4><a href="react.html">React: Fiber, lanes & Scheduler</a><a href="vue.html">Vue 3: reactivity & scheduler</a><a href="angular.html">Angular: zones, signals & zoneless</a><a href="solid.html">Solid 2.0: fine-grained reactivity</a></div></div></details><a href="../index.html#lessons">Design Lessons</a></nav>
   <button id="theme" aria-label="Toggle dark mode">◐</button>
 </header>
 <div class="layout-deep">
-<aside class="sidebar"><h4>Firefox Desktop</h4><ul><li><a href="process-model.html">Process model: Electrolysis & Fission</a></li><li><a href="xpcom.html">XPCOM, threads & event queues</a></li><li><a href="browser-ui.html">The browser UI (front-end)</a></li><li><a href="dom.html">DOM & HTML parsing</a></li><li><a href="stylo.html">Style: Stylo (CSS engine)</a></li><li><a href="layout.html">Layout: frame tree & reflow</a></li><li><a href="webrender.html" class="current">Graphics: WebRender & APZ</a></li><li><a href="spidermonkey.html">SpiderMonkey JS engine</a></li><li><a href="necko.html">Networking: Necko</a></li></ul><h4>Firefox Mobile</h4><ul><li><a href="android.html">Android: Fenix, Android Components, GeckoView</a></li><li><a href="ios.html">iOS: Firefox on WebKit</a></li></ul><h4>Event Loop</h4><ul><li><a href="event-loop.html">The event loop in Gecko</a></li></ul><h4>Frameworks</h4><ul><li><a href="react.html">React: Fiber, lanes & Scheduler</a></li><li><a href="vue.html">Vue 3: reactivity & scheduler</a></li><li><a href="angular.html">Angular: zones, signals & zoneless</a></li><li><a href="solid.html">Solid: fine-grained reactivity</a></li></ul></aside>
+<aside class="sidebar"><h4>Firefox Desktop</h4><ul><li><a href="process-model.html">Process model: Electrolysis & Fission</a></li><li><a href="xpcom.html">XPCOM, threads & event queues</a></li><li><a href="browser-ui.html">The browser UI (front-end)</a></li><li><a href="dom.html">DOM & HTML parsing</a></li><li><a href="stylo.html">Style: Stylo (CSS engine)</a></li><li><a href="layout.html">Layout: frame tree & reflow</a></li><li><a href="webrender.html" class="current">Graphics: WebRender & APZ</a></li><li><a href="spidermonkey.html">SpiderMonkey JS engine</a></li><li><a href="necko.html">Networking: Necko</a></li></ul><h4>Firefox Mobile</h4><ul><li><a href="android.html">Android: Fenix, Android Components, GeckoView</a></li><li><a href="ios.html">iOS: Firefox on WebKit</a></li></ul><h4>Event Loop</h4><ul><li><a href="event-loop.html">The event loop in Gecko</a></li></ul><h4>Frameworks</h4><ul><li><a href="react.html">React: Fiber, lanes & Scheduler</a></li><li><a href="vue.html">Vue 3: reactivity & scheduler</a></li><li><a href="angular.html">Angular: zones, signals & zoneless</a></li><li><a href="solid.html">Solid 2.0: fine-grained reactivity</a></li></ul></aside>
 <main class="deep">
 <p class="crumb">Firefox Desktop</p>
 <h1>Graphics: WebRender & APZ</h1>
@@ -33,6 +33,7 @@
   <li><b>Retained scene:</b> the content process sends display lists only when content changes. Scrolling and transform/opacity animations change only properties (<i>dynamic properties</i>), not the scene.</li>
   <li><b>Batching:</b> thousands of rectangles, glyphs, and images are drawn in a few draw calls using shaders that know about rounded corners, gradients, and so on.</li>
   <li><b>Picture caching:</b> large, rarely changing areas (like a scrolled page) are cached as tiles, so a frame where only a spinner moves redraws just that tile. On Windows and macOS, tiles can be handed to the OS compositor directly.</li>
+  <li><b>Threads:</b> <code>gfx/wr/webrender/src/render_backend_pool.rs</code> spawns the scene-builder, low-priority scene-builder, and render-backend threads. The renderer itself runs on the compositor/render thread.</li>
   <li><b>Glyph rasterization</b> happens on CPU workers and is uploaded to a texture atlas.</li>
   <li><b>Software WebRender</b> (SW-WR) is used when the GPU or driver is blocklisted.</li>
 </ul>
@@ -50,6 +51,9 @@
 <h2>Off-main-thread animations</h2>
 <p>CSS animations and transitions (and Web Animations API) of <code>transform</code> and <code>opacity</code> are sent to the compositor, which drives them each vsync. A main-thread stall won't make them stutter. Animating <code>width</code>, <code>left</code>, or <code>box-shadow</code> still requires main-thread layout or paint every frame.</p>
 
+
+<h2>Read the source</h2>
+<ul><li><a href="https://searchfox.org/firefox-main/source/gfx/wr/webrender/src/"><code>gfx/wr/webrender/src/</code></a>: WebRender core (Rust)</li><li><a href="https://searchfox.org/firefox-main/source/gfx/wr/webrender/src/render_backend_pool.rs"><code>gfx/wr/webrender/src/render_backend_pool.rs</code></a>: thread setup</li><li><a href="https://searchfox.org/firefox-main/source/gfx/webrender_bindings/"><code>gfx/webrender_bindings/</code></a>: Gecko ↔ WebRender glue</li><li><a href="https://searchfox.org/firefox-main/source/gfx/layers/apz/"><code>gfx/layers/apz/</code></a>: Async Pan/Zoom</li></ul>
 <div class="takeaway"><span class="tag">Takeaway for frontend architecture</span>
 <ul>
   <li><b>Animate transform and opacity only.</b> Everything else ends up on the main thread.</li>
@@ -62,6 +66,6 @@
 <div class="pager"><a href="layout.html">← Layout: frame tree & reflow</a><a href="spidermonkey.html">SpiderMonkey JS engine →</a></div>
 </main>
 </div>
-<script src="../app.js"></script>
+<script src="../app.js?v=3"></script>
 </body>
 </html>

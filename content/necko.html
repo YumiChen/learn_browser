@@ -20,6 +20,9 @@
 <h2>Privacy features</h2>
 <p>Enhanced Tracking Protection classifies URLs against tracker lists and blocks or restricts them. Cookies are partitioned per top-level site by default. These policies sit in Necko and in anti-tracking (<code>toolkit/components/antitracking/</code>).</p>
 
+
+<h2>Read the source</h2>
+<ul><li><a href="https://searchfox.org/firefox-main/source/netwerk/protocol/http/HttpChannelChild.cpp"><code>netwerk/protocol/http/HttpChannelChild.cpp</code></a>: content-side channel</li><li><a href="https://searchfox.org/firefox-main/source/netwerk/protocol/http/HttpChannelParent.cpp"><code>netwerk/protocol/http/HttpChannelParent.cpp</code></a>: parent-side channel</li><li><a href="https://searchfox.org/firefox-main/source/netwerk/protocol/http/Http3Session.cpp"><code>netwerk/protocol/http/Http3Session.cpp</code></a>: HTTP/3 on top of <code>neqo</code></li><li><a href="https://searchfox.org/firefox-main/source/third_party/rust/neqo-http3/"><code>third_party/rust/neqo-http3/</code></a>: QUIC/HTTP3 in Rust</li><li><a href="https://searchfox.org/firefox-main/source/netwerk/cache2/"><code>netwerk/cache2/</code></a>: the HTTP cache</li></ul>
 <div class="takeaway"><span class="tag">Takeaway for frontend architecture</span>
 <ul>
   <li><b>Stream, don't wait.</b> Necko's start → data* → stop model is why streaming HTML and server components (React <code>renderToPipeableStream</code>, Suspense) are effective: the browser can parse and render as bytes arrive.</li>

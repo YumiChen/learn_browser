@@ -16,6 +16,7 @@
 <tr><td><code>ui-*</code></td><td>Plain UI widgets</td><td><code>ui-icons</code>, <code>ui-colors</code></td></tr>
 <tr><td><code>support-*</code>, <code>lib-*</code></td><td>Helpers with no dependencies on the above</td><td><code>support-ktx</code>, <code>lib-state</code></td></tr>
 </table>
+<p>On disk, these live in <code>mobile/android/android-components/components/{concept,browser,feature,ui,support,lib,service}/</code>, e.g. <code>components/concept/engine</code> is published as <code>concept-engine</code>.</p>
 <p>The dependency rule is strict: <code>concept</code> depends on nothing, <code>feature</code> depends on <code>concept</code> and not on concrete engines. Because of this, Focus (the private-browsing app) and Fenix reuse the same features, and tests can use a fake engine.</p>
 
 <h2>State: BrowserStore</h2>
@@ -37,6 +38,9 @@ store.flowScoped { flow -&gt;
   <li><b>Experiments and telemetry:</b> Nimbus (feature flags and experiments) and Glean (telemetry) are shared, cross-platform Rust libraries.</li>
 </ul>
 
+
+<h2>Read the source</h2>
+<ul><li><a href="https://searchfox.org/firefox-main/source/mobile/android/fenix/"><code>mobile/android/fenix/</code></a>: the app</li><li><a href="https://searchfox.org/firefox-main/source/mobile/android/android-components/components/concept/engine/"><code>mobile/android/android-components/components/concept/engine/</code></a>: the engine abstraction</li><li><a href="https://searchfox.org/firefox-main/source/mobile/android/android-components/components/browser/state/"><code>mobile/android/android-components/components/browser/state/</code></a>: BrowserStore</li><li><a href="https://searchfox.org/firefox-main/source/mobile/android/android-components/components/lib/state/"><code>mobile/android/android-components/components/lib/state/</code></a>: the Redux-style Store</li><li><a href="https://searchfox.org/firefox-main/source/mobile/android/geckoview/"><code>mobile/android/geckoview/</code></a>: GeckoView</li></ul>
 <div class="takeaway"><span class="tag">Takeaway for frontend architecture</span>
 <ul>
   <li><b>Layered modules with an enforced dependency direction</b> (concept → browser → feature → app). Enforce yours with lint rules (eslint-plugin-boundaries, Nx module boundaries).</li>

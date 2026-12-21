@@ -65,6 +65,9 @@ parent:
   <li><b>Complexity:</b> code that used to call <code>window.top.document</code> must now cope with a remote document it cannot touch.</li>
 </ul>
 
+
+<h2>Read the source</h2>
+<ul><li><a href="https://searchfox.org/firefox-main/source/dom/ipc/ProcessIsolation.cpp"><code>dom/ipc/ProcessIsolation.cpp</code></a>: decides which remote type (e.g. <code>webIsolated=https://example.com</code>) a document gets</li><li><a href="https://searchfox.org/firefox-main/source/dom/ipc/ContentParent.cpp"><code>dom/ipc/ContentParent.cpp</code></a>: launching and reusing content processes</li><li><a href="https://searchfox.org/firefox-main/source/dom/chrome-webidl/JSActor.webidl"><code>dom/chrome-webidl/JSActor.webidl</code></a>: <code>sendAsyncMessage</code> / <code>sendQuery</code></li><li><a href="https://searchfox.org/firefox-main/source/docshell/base/BrowsingContext.h"><code>docshell/base/BrowsingContext.h</code></a>: BrowsingContext</li><li><a href="https://searchfox.org/firefox-main/source/netwerk/ipc/DocumentLoadListener.cpp"><code>netwerk/ipc/DocumentLoadListener.cpp</code></a>: process switching on navigation</li><li><a href="https://searchfox.org/firefox-main/source/ipc/ipdl/"><code>ipc/ipdl/</code></a>: the IPDL compiler</li></ul>
 <div class="takeaway"><span class="tag">Takeaway for frontend architecture</span>
 <ul>
   <li><b>Draw boundaries by trust and by blast radius.</b> Third-party widgets in sandboxed iframes, heavy work in Workers, and error boundaries around independent regions all follow the same thinking as Fission.</li>

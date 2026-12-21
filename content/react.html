@@ -1,4 +1,4 @@
-<p class="lead">React (<a href="https://github.com/facebook/react">facebook/react</a>) re-runs component functions to produce a new element tree, diffs it, and applies the difference. Its distinctive feature is a <b>scheduler</b> that can split rendering work across tasks and interrupt it for more urgent updates.</p>
+<p class="lead">React (<a href="https://github.com/react/react">react/react</a>, formerly facebook/react) re-runs component functions to produce a new element tree, diffs it, and applies the difference. Its distinctive feature is a <b>scheduler</b> that can split rendering work across tasks and interrupt it for more urgent updates.</p>
 
 <h2>Packages that matter</h2>
 <table>
@@ -32,12 +32,14 @@
 <tr><td><code>SyncLane</code></td><td>Discrete events: click, keydown, input</td><td>Microtask (<code>scheduleMicrotask</code>), flushed before the event's task ends</td></tr>
 <tr><td><code>InputContinuousLane</code></td><td>pointermove, scroll, wheel</td><td>Scheduler, UserBlocking priority</td></tr>
 <tr><td><code>DefaultLane</code></td><td>Updates outside events (fetch callbacks, timers)</td><td>Scheduler, Normal priority</td></tr>
+<tr><td><code>GestureLane</code></td><td>Gesture-driven transitions</td><td>Scheduler</td></tr>
 <tr><td><code>TransitionLanes</code></td><td><code>startTransition</code>, <code>useDeferredValue</code></td><td>Scheduler, interruptible, yields every ~5ms</td></tr>
 <tr><td><code>IdleLane</code>, <code>OffscreenLane</code></td><td>Hidden <code>&lt;Activity&gt;</code> trees, prerendering</td><td>Lowest priority</td></tr>
 </table>
 <p>Because lanes are bits, React can batch all updates of one lane together, and when a higher-priority lane arrives during a transition render, it throws away the work-in-progress and restarts.</p>
 
 <h2>The Scheduler and the event loop</h2>
+<p>The yield interval is <code>frameYieldMs = 5</code> (<code>packages/scheduler/src/SchedulerFeatureFlags.js</code>). The host callback uses <code>setImmediate</code> where it exists (Node, jsdom), then <code>MessageChannel</code> in browsers ("We prefer MessageChannel because of the 4ms setTimeout clamping"), then <code>setTimeout</code>.</p>
 <pre><code>// simplified from packages/scheduler
 const channel = new MessageChannel();
 channel.port1.onmessage = performWorkUntilDeadline;
@@ -48,6 +50,9 @@ function performWorkUntilDeadline() {
 }
 function shouldYieldToHost() { return now() - start &gt;= 5; }  // frameInterval</code></pre>
 <p>Why MessageChannel? It creates a <b>task</b>, not a microtask, so the browser can paint and handle input between chunks. Unlike <code>setTimeout(0)</code>, it isn't clamped to 4ms. Inside each chunk, React's <code>workLoopConcurrent</code> checks <code>shouldYield()</code> between fibers.</p>
+
+<h2>Root scheduling in a microtask</h2>
+<p>Any <code>setState</code> calls <code>ensureRootIsScheduled</code>, which calls <code>scheduleImmediateRootScheduleTask()</code> in <code>ReactFiberRootScheduler.js</code>. This queues a <b>microtask</b> that decides, for every root, which lane to work on: sync lanes render right there in the microtask, and the rest become Scheduler tasks. (If a microtask fires during render or commit, as a Safari iframe bug can cause, React falls back to an Immediate-priority Scheduler task.)</p>
 
 <h2>Effects timing, concretely</h2>
 <pre><code>button.onclick → setCount(1)
@@ -69,6 +74,9 @@ browser paints
   <li><b>React Compiler:</b> automatically memoizes values and JSX, so fewer subtrees re-render when parents update.</li>
 </ul>
 
+
+<h2>Read the source</h2>
+<ul><li><a href="https://github.com/react/react/blob/main/packages/react-reconciler/src/ReactFiberLane.js"><code>packages/react-reconciler/src/ReactFiberLane.js</code></a>: lane bitmasks</li><li><a href="https://github.com/react/react/blob/main/packages/react-reconciler/src/ReactFiberRootScheduler.js"><code>packages/react-reconciler/src/ReactFiberRootScheduler.js</code></a>: microtask root scheduling</li><li><a href="https://github.com/react/react/blob/main/packages/react-reconciler/src/ReactFiberWorkLoop.js"><code>packages/react-reconciler/src/ReactFiberWorkLoop.js</code></a>: work loop, render and commit</li><li><a href="https://github.com/react/react/blob/main/packages/scheduler/src/forks/Scheduler.js"><code>packages/scheduler/src/forks/Scheduler.js</code></a>: the Scheduler and its host callback</li><li><a href="https://github.com/react/react/blob/main/packages/react-dom-bindings/src/events/ReactDOMEventListener.js"><code>packages/react-dom-bindings/src/events/ReactDOMEventListener.js</code></a>: <code>getEventPriority</code></li></ul>
 <div class="takeaway"><span class="tag">Takeaway for frontend architecture</span>
 <ul>
   <li><b>Pure render enables scheduling.</b> React can pause, restart, and discard renders only because render is side-effect free. Keep side effects in effects, event handlers, or the data layer.</li>

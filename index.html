@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Learn Browser — Firefox Architecture for Frontend Engineers</title>
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body>
 <header class="top">
@@ -16,7 +16,7 @@
     <a href="#pipeline">Rendering</a>
     <a href="#eventloop">Event Loop</a>
     <a href="#frameworks">Frameworks</a>
-    <a href="#deep">Deep Dives</a>
+    <details class="dd"><summary>Deep Dives (16) ▾</summary><div class="dd-panel"><div><h4>Firefox Desktop</h4><a href="deep/process-model.html">Process model: Electrolysis & Fission</a><a href="deep/xpcom.html">XPCOM, threads & event queues</a><a href="deep/browser-ui.html">The browser UI (front-end)</a><a href="deep/dom.html">DOM & HTML parsing</a><a href="deep/stylo.html">Style: Stylo (CSS engine)</a><a href="deep/layout.html">Layout: frame tree & reflow</a><a href="deep/webrender.html">Graphics: WebRender & APZ</a><a href="deep/spidermonkey.html">SpiderMonkey JS engine</a><a href="deep/necko.html">Networking: Necko</a></div><div><h4>Firefox Mobile</h4><a href="deep/android.html">Android: Fenix, Android Components, GeckoView</a><a href="deep/ios.html">iOS: Firefox on WebKit</a></div><div><h4>Event Loop</h4><a href="deep/event-loop.html">The event loop in Gecko</a></div><div><h4>Frameworks</h4><a href="deep/react.html">React: Fiber, lanes & Scheduler</a><a href="deep/vue.html">Vue 3: reactivity & scheduler</a><a href="deep/angular.html">Angular: zones, signals & zoneless</a><a href="deep/solid.html">Solid 2.0: fine-grained reactivity</a></div></div></details>
     <a href="#lessons">Design Lessons</a>
   </nav>
   <button id="theme" aria-label="Toggle dark mode">◐</button>
@@ -32,6 +32,37 @@
     <a class="card" href="#pipeline"><h3>Rendering pipeline</h3><p>From DOM to pixels: style, layout, display lists, and compositing.</p></a>
     <a class="card" href="#eventloop"><h3>Event loop</h3><p>Tasks, microtasks, rAF, and the refresh driver, with a step-by-step demo.</p></a>
     <a class="card" href="#frameworks"><h3>Frameworks</h3><p>How React, Vue, Angular, and Solid schedule rendering on top of the loop.</p></a>
+    <a class="card cta" href="#deep"><h3>16 deep dives →</h3><p>One page per component, each with links to the source code.</p></a>
+  </div>
+</section>
+
+<section id="deep">
+  <h2>Deep dives</h2>
+  <p>Each page covers one component in depth and ends with frontend-architecture takeaways.</p>
+  <h3>Firefox Desktop</h3>
+  <div class="cards">
+    <a class="card" href="deep/process-model.html"><h3>Process model</h3><p>Electrolysis, Fission site isolation, IPDL, JSWindowActors.</p></a>
+    <a class="card" href="deep/xpcom.html"><h3>XPCOM &amp; threads</h3><p>Interfaces, refcounting, cycle collection, prioritized event queues.</p></a>
+    <a class="card" href="deep/browser-ui.html"><h3>Browser UI</h3><p>Chrome JS, .sys.mjs modules, Lit components, design tokens, Fluent.</p></a>
+    <a class="card" href="deep/dom.html"><h3>DOM &amp; parsing</h3><p>Off-main-thread HTML parser, WebIDL bindings, event dispatch.</p></a>
+    <a class="card" href="deep/stylo.html"><h3>Stylo</h3><p>Parallel CSS in Rust, style sharing, invalidation, change hints.</p></a>
+    <a class="card" href="deep/layout.html"><h3>Layout</h3><p>Frame tree, reflow, dirty bits, forced flushes, containment.</p></a>
+    <a class="card" href="deep/webrender.html"><h3>WebRender &amp; APZ</h3><p>GPU rendering, picture caching, off-main-thread scroll and animation.</p></a>
+    <a class="card" href="deep/spidermonkey.html"><h3>SpiderMonkey</h3><p>JIT tiers, shapes and inline caches, generational GC, microtasks.</p></a>
+    <a class="card" href="deep/necko.html"><h3>Necko</h3><p>Channels, HTTP/2/3, priorities, partitioned cache.</p></a>
+  </div>
+  <h3>Mobile &amp; runtime</h3>
+  <div class="cards">
+    <a class="card" href="deep/android.html"><h3>Android</h3><p>Fenix, Android Components layering, BrowserStore, GeckoView.</p></a>
+    <a class="card" href="deep/ios.html"><h3>iOS</h3><p>WKWebView, Application Services in Rust, Redux and coordinators.</p></a>
+    <a class="card" href="deep/event-loop.html"><h3>Event loop</h3><p>Spec steps mapped to Gecko; which async API a scheduler should use.</p></a>
+  </div>
+  <h3>Frameworks</h3>
+  <div class="cards">
+    <a class="card" href="deep/react.html"><h3>React</h3><p>Fiber, lanes, Scheduler with MessageChannel, effect timing.</p></a>
+    <a class="card" href="deep/vue.html"><h3>Vue 3</h3><p>Proxy tracking, queueJob and the microtask flush, patch flags, Vapor.</p></a>
+    <a class="card" href="deep/angular.html"><h3>Angular</h3><p>Ivy, Zone.js, signals, zoneless setTimeout/rAF race, render phases.</p></a>
+    <a class="card" href="deep/solid.html"><h3>Solid</h3><p>Compiled JSX, push-pull graph, synchronous updates, owners.</p></a>
   </div>
 </section>
 
@@ -178,12 +209,12 @@ console.log('F: sync');</code></pre>
   </div>
 
   <article class="fw active" id="fw-react">
-    <h3>React — <a href="https://github.com/facebook/react">facebook/react</a></h3>
+    <h3>React — <a href="https://github.com/react/react">react/react</a></h3>
     <p><b>Model:</b> UI = f(state). Each update re-runs component functions, producing a new element tree. The <b>Fiber</b> reconciler diffs it against the current tree (render phase), then applies mutations in one pass (commit phase).</p>
     <ul>
       <li><b>Lanes:</b> every update gets a priority lane. Discrete input (click, keydown) is <code>SyncLane</code>. Continuous input (pointermove, scroll) gets a higher priority than default updates. <code>startTransition</code> and <code>useDeferredValue</code> use transition lanes that can be interrupted.</li>
       <li><b>Automatic batching (React 18+):</b> all <code>setState</code> calls in the same tick are batched, including those inside promises and timeouts. Sync-lane work is flushed in a <b>microtask</b> (<code>scheduleMicrotask</code>) at the end of the current event.</li>
-      <li><b>Scheduler package:</b> concurrent work runs in time slices of about 5ms. The scheduler yields with <code>MessageChannel</code> (a macrotask, which avoids the 4ms setTimeout clamp), so the browser can handle input and paint between chunks. The render phase is interruptible. The commit phase is always synchronous.</li>
+      <li><b>Scheduler package:</b> concurrent work runs in time slices of about 5ms. The scheduler (<code>frameYieldMs = 5</code>) yields with <code>MessageChannel</code> in browsers (a macrotask, which avoids the 4ms setTimeout clamp), so the browser can handle input and paint between chunks. The render phase is interruptible. The commit phase is always synchronous.</li>
       <li><b>Effects:</b> <code>useLayoutEffect</code> runs synchronously after DOM mutation, before paint (reading layout here forces a reflow). <code>useEffect</code> is passive and is usually flushed after paint. If a discrete update happens, it is flushed synchronously first.</li>
       <li><b>Events:</b> React attaches one listener per event type at the root and dispatches synthetic events. Event priority is derived from the native event type.</li>
       <li><b>React Compiler:</b> auto-memoizes at build time, which cuts the re-render cost that a coarse-grained model otherwise has.</li>
@@ -198,7 +229,7 @@ console.log('F: sync');</code></pre>
       <li><b>Scheduler (<code>runtime-core/src/scheduler.ts</code>):</b> mutations do not render synchronously. A component's update job is pushed with <code>queueJob</code> (deduplicated and sorted by component id, so parents run before children). The queue is flushed in a <b>microtask</b> via <code>Promise.resolve().then(flushJobs)</code>.</li>
       <li><b><code>nextTick()</code></b> returns that same flush promise. Await it to read the updated DOM.</li>
       <li><b>Watcher timing:</b> <code>flush: 'pre'</code> (default) runs before component updates. <code>'post'</code> runs after DOM patch (like <code>onUpdated</code>). <code>'sync'</code> runs immediately on mutation.</li>
-      <li><b>Vapor mode:</b> an opt-in compile strategy with no VDOM, which brings Vue close to Solid's fine-grained model.</li>
+      <li><b>Vapor mode:</b> a compile strategy with no VDOM, which brings Vue close to Solid's fine-grained model. It is being developed on the <code>minor</code> branch for Vue 3.6. Stable 3.5 doesn't have it.</li>
     </ul>
     <a class="more" href="deep/vue.html">Full deep dive →</a>
   </article>
@@ -209,20 +240,20 @@ console.log('F: sync');</code></pre>
     <ul>
       <li><b>Zone.js (classic):</b> monkey-patches async APIs (setTimeout, Promise, addEventListener, XHR). When the microtask queue empties after any async callback, <code>NgZone.onMicrotaskEmpty</code> fires and <code>ApplicationRef.tick()</code> runs change detection from the root. <code>OnPush</code> components are skipped unless their inputs change, they are marked dirty, or an async pipe emits.</li>
       <li><b>Signals (v16+):</b> <code>signal</code>, <code>computed</code>, and <code>effect</code> give fine-grained dependency tracking. A signal read in a template marks only that view (and its ancestors, for traversal) for refresh.</li>
-      <li><b>Zoneless (stable and the default for new apps in recent versions):</b> without Zone.js, the <code>ChangeDetectionScheduler</code> is notified by signal writes, <code>markForCheck</code>, and template events. It schedules a tick that races <code>setTimeout</code> against <code>requestAnimationFrame</code>, so many changes merge into one pass before the next paint.</li>
+      <li><b>Zoneless (the default):</b> <code>bootstrapApplication</code> installs zoneless change detection unless you add <code>provideZoneChangeDetection()</code>. without Zone.js, the <code>ChangeDetectionScheduler</code> is notified by signal writes, <code>markForCheck</code>, and template events. It schedules a tick that races <code>setTimeout</code> against <code>requestAnimationFrame</code>, so many changes merge into one pass before the next paint.</li>
       <li><b>Render hooks:</b> <code>afterNextRender</code> and <code>afterEveryRender</code> run after the DOM is updated, in phases (earlyRead → write → mixedReadWrite → read) to avoid layout thrashing.</li>
     </ul>
     <a class="more" href="deep/angular.html">Full deep dive →</a>
   </article>
 
   <article class="fw" id="fw-solid">
-    <h3>Solid — <a href="https://github.com/solidjs/solid">solidjs/solid</a></h3>
-    <p><b>Model:</b> no virtual DOM. Components run <b>once</b> and only set things up. JSX compiles to real DOM template cloning plus fine-grained <b>effects</b> bound to individual text nodes and attributes. A signal write updates exactly the DOM nodes that read it.</p>
+    <h3>Solid 2.0 — <a href="https://github.com/solidjs/solid">solidjs/solid</a></h3>
+    <p><b>Model:</b> no virtual DOM. Components run <b>once</b>. JSX compiles to template cloning plus fine-grained render effects bound to individual text nodes and attributes. A signal write updates exactly the DOM nodes that read it.</p>
     <ul>
-      <li><b>Synchronous by default:</b> <code>setCount(1)</code> propagates through the reactive graph immediately, inside the current call stack, with no microtask hop. <code>batch()</code> (applied automatically inside event handlers and effects in 1.x) defers downstream computations until the outer batch ends.</li>
-      <li><b>Effect queues:</b> <code>createRenderEffect</code> / <code>createComputed</code> run during render. <code>createEffect</code> and <code>onMount</code> run after rendering finishes (still synchronously, before the browser paints).</li>
-      <li><b>Async:</b> <code>createResource</code> + <code>&lt;Suspense&gt;</code>. <code>startTransition</code>/<code>useTransition</code> hold updates in a separate branch until async reads settle.</li>
-      <li><b>Events:</b> common events are delegated at the document level. Handlers stay tiny because there is no tree to re-render.</li>
+      <li><b>Microtask batching (new in 2.0):</b> a setter queues the write and <code>schedule()</code> calls <code>queueMicrotask(flush)</code>. Reads return the committed value until the flush. <code>flush()</code> applies updates synchronously when needed. <code>batch()</code> was removed. Solid 1.x propagated synchronously.</li>
+      <li><b>Split effects:</b> <code>createEffect(compute, effect)</code>. All compute halves track dependencies before any side effects run. <code>onSettled</code> replaces <code>onMount</code>.</li>
+      <li><b>Async:</b> async memos with <code>&lt;Loading&gt;</code>/<code>&lt;Errored&gt;</code>, <code>isPending</code>, <code>action()</code> and <code>createOptimistic</code>. The scheduler tracks lanes, so independent async updates don't block each other.</li>
+      <li><b>Events:</b> common events are delegated at the document level.</li>
     </ul>
     <a class="more" href="deep/solid.html">Full deep dive →</a>
   </article>
@@ -234,43 +265,13 @@ console.log('F: sync');</code></pre>
       <tbody>
         <tr><td>Change detection</td><td>Re-run components, diff VDOM</td><td>Proxy dependency tracking + VDOM per component</td><td>Zone.js tree check, or signals</td><td>Signal graph</td></tr>
         <tr><td>Granularity</td><td>Component subtree</td><td>Component</td><td>View (signals) / tree (zone)</td><td>DOM node</td></tr>
-        <tr><td>When DOM updates</td><td>Microtask (sync lane) or Scheduler macrotask slices (MessageChannel)</td><td>Microtask flush (<code>nextTick</code>)</td><td>After microtasks drain (zone) / setTimeout-vs-rAF race (zoneless)</td><td>Synchronously, at batch end</td></tr>
-        <tr><td>Interruptible?</td><td>Yes (concurrent render)</td><td>No</td><td>No</td><td>No (transitions branch)</td></tr>
-        <tr><td>"After DOM" hook</td><td><code>useLayoutEffect</code> / <code>useEffect</code></td><td><code>onUpdated</code>, <code>flush:'post'</code></td><td><code>afterNextRender</code></td><td><code>createEffect</code>, <code>onMount</code></td></tr>
+        <tr><td>When DOM updates</td><td>Microtask (sync lane) or Scheduler macrotask slices (MessageChannel)</td><td>Microtask flush (<code>nextTick</code>)</td><td>After microtasks drain (zone) / setTimeout-vs-rAF race (zoneless)</td><td>Microtask flush (2.0), or <code>flush()</code></td></tr>
+        <tr><td>Interruptible?</td><td>Yes (concurrent render)</td><td>No</td><td>No</td><td>No (async lanes hold updates)</td></tr>
+        <tr><td>"After DOM" hook</td><td><code>useLayoutEffect</code> / <code>useEffect</code></td><td><code>onUpdated</code>, <code>flush:'post'</code></td><td><code>afterNextRender</code></td><td><code>createEffect</code> effect half, <code>onSettled</code></td></tr>
       </tbody>
     </table>
     <p class="note">None of them update the DOM during rAF by default. They all just make sure DOM writes are finished <i>before</i> the browser's next rendering opportunity, so the refresh driver does one style/layout pass per frame.</p>
   </article>
-</section>
-
-<section id="deep">
-  <h2>Deep dives</h2>
-  <p>Each page covers one component in depth and ends with frontend-architecture takeaways.</p>
-  <h3>Firefox Desktop</h3>
-  <div class="cards">
-    <a class="card" href="deep/process-model.html"><h3>Process model</h3><p>Electrolysis, Fission site isolation, IPDL, JSWindowActors.</p></a>
-    <a class="card" href="deep/xpcom.html"><h3>XPCOM &amp; threads</h3><p>Interfaces, refcounting, cycle collection, prioritized event queues.</p></a>
-    <a class="card" href="deep/browser-ui.html"><h3>Browser UI</h3><p>Chrome JS, .sys.mjs modules, Lit components, design tokens, Fluent.</p></a>
-    <a class="card" href="deep/dom.html"><h3>DOM &amp; parsing</h3><p>Off-main-thread HTML parser, WebIDL bindings, event dispatch.</p></a>
-    <a class="card" href="deep/stylo.html"><h3>Stylo</h3><p>Parallel CSS in Rust, style sharing, invalidation, change hints.</p></a>
-    <a class="card" href="deep/layout.html"><h3>Layout</h3><p>Frame tree, reflow, dirty bits, forced flushes, containment.</p></a>
-    <a class="card" href="deep/webrender.html"><h3>WebRender &amp; APZ</h3><p>GPU rendering, picture caching, off-main-thread scroll and animation.</p></a>
-    <a class="card" href="deep/spidermonkey.html"><h3>SpiderMonkey</h3><p>JIT tiers, shapes and inline caches, generational GC, microtasks.</p></a>
-    <a class="card" href="deep/necko.html"><h3>Necko</h3><p>Channels, HTTP/2/3, priorities, partitioned cache.</p></a>
-  </div>
-  <h3>Mobile &amp; runtime</h3>
-  <div class="cards">
-    <a class="card" href="deep/android.html"><h3>Android</h3><p>Fenix, Android Components layering, BrowserStore, GeckoView.</p></a>
-    <a class="card" href="deep/ios.html"><h3>iOS</h3><p>WKWebView, Application Services in Rust, Redux and coordinators.</p></a>
-    <a class="card" href="deep/event-loop.html"><h3>Event loop</h3><p>Spec steps mapped to Gecko; which async API a scheduler should use.</p></a>
-  </div>
-  <h3>Frameworks</h3>
-  <div class="cards">
-    <a class="card" href="deep/react.html"><h3>React</h3><p>Fiber, lanes, Scheduler with MessageChannel, effect timing.</p></a>
-    <a class="card" href="deep/vue.html"><h3>Vue 3</h3><p>Proxy tracking, queueJob and the microtask flush, patch flags, Vapor.</p></a>
-    <a class="card" href="deep/angular.html"><h3>Angular</h3><p>Ivy, Zone.js, signals, zoneless setTimeout/rAF race, render phases.</p></a>
-    <a class="card" href="deep/solid.html"><h3>Solid</h3><p>Compiled JSX, push-pull graph, synchronous updates, owners.</p></a>
-  </div>
 </section>
 
 <section id="lessons">
@@ -290,11 +291,11 @@ console.log('F: sync');</code></pre>
     <li><a href="https://firefox-source-docs.mozilla.org/">Firefox Source Docs</a> and <a href="https://searchfox.org/">Searchfox</a> code search</li>
     <li><a href="https://html.spec.whatwg.org/multipage/webappapis.html#event-loops">HTML spec: event loops</a></li>
     <li><a href="https://github.com/mozilla-firefox/firefox/tree/main/mobile/android">Firefox for Android source (in the main repo)</a> · <a href="https://github.com/mozilla-mobile/firefox-ios">firefox-ios</a></li>
-    <li><a href="https://github.com/facebook/react">React</a> · <a href="https://github.com/vuejs/core">Vue core</a> · <a href="https://github.com/angular/angular">Angular</a> · <a href="https://github.com/solidjs/solid">Solid</a></li>
+    <li><a href="https://github.com/react/react">React</a> · <a href="https://github.com/vuejs/core">Vue core</a> · <a href="https://github.com/angular/angular">Angular</a> · <a href="https://github.com/solidjs/solid">Solid</a></li>
   </ul>
 </section>
 </main>
-<footer>Built for learners · Content reflects the codebases as of late 2026. Check the linked sources for the latest details.</footer>
-<script src="app.js"></script>
+<footer>Built for learners · Content checked against Firefox main, react/react, vuejs/core 3.5, angular/angular 22.x, and solid-js 2.0 in December 2026.</footer>
+<script src="app.js?v=3"></script>
 </body>
 </html>

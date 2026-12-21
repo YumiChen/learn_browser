@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Angular: zones, signals & zoneless — Learn Browser</title>
-<link rel="stylesheet" href="../styles.css">
+<link rel="stylesheet" href="../styles.css?v=3">
 </head>
 <body>
 <header class="top">
   <a class="brand" href="../index.html">Learn&nbsp;Browser</a>
-  <nav><a href="../index.html">Home</a><a href="../index.html#frameworks">Frameworks</a><a href="../index.html#lessons">Design Lessons</a></nav>
+  <nav><a href="../index.html">Home</a><details class="dd"><summary>Deep Dives (16) ▾</summary><div class="dd-panel"><div><h4>Firefox Desktop</h4><a href="process-model.html">Process model: Electrolysis & Fission</a><a href="xpcom.html">XPCOM, threads & event queues</a><a href="browser-ui.html">The browser UI (front-end)</a><a href="dom.html">DOM & HTML parsing</a><a href="stylo.html">Style: Stylo (CSS engine)</a><a href="layout.html">Layout: frame tree & reflow</a><a href="webrender.html">Graphics: WebRender & APZ</a><a href="spidermonkey.html">SpiderMonkey JS engine</a><a href="necko.html">Networking: Necko</a></div><div><h4>Firefox Mobile</h4><a href="android.html">Android: Fenix, Android Components, GeckoView</a><a href="ios.html">iOS: Firefox on WebKit</a></div><div><h4>Event Loop</h4><a href="event-loop.html">The event loop in Gecko</a></div><div><h4>Frameworks</h4><a href="react.html">React: Fiber, lanes & Scheduler</a><a href="vue.html">Vue 3: reactivity & scheduler</a><a href="angular.html">Angular: zones, signals & zoneless</a><a href="solid.html">Solid 2.0: fine-grained reactivity</a></div></div></details><a href="../index.html#lessons">Design Lessons</a></nav>
   <button id="theme" aria-label="Toggle dark mode">◐</button>
 </header>
 <div class="layout-deep">
-<aside class="sidebar"><h4>Firefox Desktop</h4><ul><li><a href="process-model.html">Process model: Electrolysis & Fission</a></li><li><a href="xpcom.html">XPCOM, threads & event queues</a></li><li><a href="browser-ui.html">The browser UI (front-end)</a></li><li><a href="dom.html">DOM & HTML parsing</a></li><li><a href="stylo.html">Style: Stylo (CSS engine)</a></li><li><a href="layout.html">Layout: frame tree & reflow</a></li><li><a href="webrender.html">Graphics: WebRender & APZ</a></li><li><a href="spidermonkey.html">SpiderMonkey JS engine</a></li><li><a href="necko.html">Networking: Necko</a></li></ul><h4>Firefox Mobile</h4><ul><li><a href="android.html">Android: Fenix, Android Components, GeckoView</a></li><li><a href="ios.html">iOS: Firefox on WebKit</a></li></ul><h4>Event Loop</h4><ul><li><a href="event-loop.html">The event loop in Gecko</a></li></ul><h4>Frameworks</h4><ul><li><a href="react.html">React: Fiber, lanes & Scheduler</a></li><li><a href="vue.html">Vue 3: reactivity & scheduler</a></li><li><a href="angular.html" class="current">Angular: zones, signals & zoneless</a></li><li><a href="solid.html">Solid: fine-grained reactivity</a></li></ul></aside>
+<aside class="sidebar"><h4>Firefox Desktop</h4><ul><li><a href="process-model.html">Process model: Electrolysis & Fission</a></li><li><a href="xpcom.html">XPCOM, threads & event queues</a></li><li><a href="browser-ui.html">The browser UI (front-end)</a></li><li><a href="dom.html">DOM & HTML parsing</a></li><li><a href="stylo.html">Style: Stylo (CSS engine)</a></li><li><a href="layout.html">Layout: frame tree & reflow</a></li><li><a href="webrender.html">Graphics: WebRender & APZ</a></li><li><a href="spidermonkey.html">SpiderMonkey JS engine</a></li><li><a href="necko.html">Networking: Necko</a></li></ul><h4>Firefox Mobile</h4><ul><li><a href="android.html">Android: Fenix, Android Components, GeckoView</a></li><li><a href="ios.html">iOS: Firefox on WebKit</a></li></ul><h4>Event Loop</h4><ul><li><a href="event-loop.html">The event loop in Gecko</a></li></ul><h4>Frameworks</h4><ul><li><a href="react.html">React: Fiber, lanes & Scheduler</a></li><li><a href="vue.html">Vue 3: reactivity & scheduler</a></li><li><a href="angular.html" class="current">Angular: zones, signals & zoneless</a></li><li><a href="solid.html">Solid 2.0: fine-grained reactivity</a></li></ul></aside>
 <main class="deep">
 <p class="crumb">Frameworks</p>
 <h1>Angular: zones, signals & zoneless</h1>
@@ -44,14 +44,15 @@ function Template(rf, ctx) {
 <p><code>signal()</code>, <code>computed()</code>, <code>effect()</code>, <code>linkedSignal()</code>, and <code>resource()</code> form a reactive graph (<code>packages/core/primitives/signals</code>). When a template reads a signal, its view becomes a <b>reactive consumer</b>. A signal write marks that view for refresh, and its ancestors get a flag that says "a descendant needs checking", so CD visits the path without re-checking unrelated OnPush views.</p>
 
 <h2>Zoneless scheduling</h2>
-<p>With <code>provideZonelessChangeDetection()</code> (the default in new projects in recent versions), nothing is patched. The <code>ChangeDetectionSchedulerImpl</code> is notified by:</p>
+<p><b>Zoneless is the default</b>: <code>createApplication</code>/<code>bootstrapApplication</code> install <code>provideZonelessChangeDetectionInternal()</code> (<code>packages/core/src/application/create_application.ts</code>). Apps opt back into Zone.js with <code>provideZoneChangeDetection()</code>. Nothing is patched. <code>ChangeDetectionSchedulerImpl</code> (<code>zoneless_scheduling_impl.ts</code>) receives a <code>NotificationSource</code>, such as <code>MarkForCheck</code>, <code>SetInput</code>, <code>Listener</code>, <code>ViewAttached</code>, <code>RootEffect</code>, <code>ViewEffect</code>, <code>DeferBlockStateUpdate</code>, or <code>PendingTaskRemoved</code>. In practice it is notified by:</p>
 <ul>
   <li>signal writes read by templates,</li>
   <li><code>markForCheck()</code> (also called by <code>AsyncPipe</code>),</li>
   <li>template/host listener events,</li>
   <li>attaching or detaching views, and setting inputs with <code>ComponentRef.setInput</code>.</li>
 </ul>
-<p>It then schedules one <code>ApplicationRef.tick()</code> using a <b>race between <code>setTimeout</code> and <code>requestAnimationFrame</code></b>: whichever fires first runs CD and cancels the other. Many notifications in one task collapse into one tick, and the DOM is ready by the next frame, even in background tabs where rAF is paused.</p>
+<p>It then schedules one <code>ApplicationRef.tick()</code> using <code>scheduleCallbackWithRafRace</code> (<code>packages/core/src/util/callback_scheduler.ts</code>), a <b>race between <code>setTimeout</code> and <code>requestAnimationFrame</code></b>. The source explains why: rAF makes CD run ahead of a repaint, while setTimeout covers cases where rAF is slow or paused. Under resource pressure, rAF can even fire before setTimeout.</p>
+<p>The effect is: whichever fires first runs CD and cancels the other. Many notifications in one task collapse into one tick, and the DOM is ready by the next frame, even in background tabs where rAF is paused.</p>
 
 <h2>Render hooks: read/write phases</h2>
 <pre><code>afterNextRender({
@@ -64,6 +65,9 @@ function Template(rf, ctx) {
 <h2>Hydration and defer</h2>
 <p><code>@defer</code> blocks lazy-load parts of a template on triggers (viewport, idle, interaction). Incremental hydration hydrates deferred blocks only when triggered, and event replay captures clicks that happen before hydration.</p>
 
+
+<h2>Read the source</h2>
+<ul><li><a href="https://github.com/angular/angular/blob/main/packages/core/src/change_detection/scheduling/zoneless_scheduling_impl.ts"><code>packages/core/src/change_detection/scheduling/zoneless_scheduling_impl.ts</code></a>: the zoneless scheduler</li><li><a href="https://github.com/angular/angular/blob/main/packages/core/src/change_detection/scheduling/zoneless_scheduling.ts"><code>packages/core/src/change_detection/scheduling/zoneless_scheduling.ts</code></a>: <code>NotificationSource</code></li><li><a href="https://github.com/angular/angular/blob/main/packages/core/src/util/callback_scheduler.ts"><code>packages/core/src/util/callback_scheduler.ts</code></a>: <code>scheduleCallbackWithRafRace</code></li><li><a href="https://github.com/angular/angular/blob/main/packages/core/src/change_detection/scheduling/ng_zone_scheduling.ts"><code>packages/core/src/change_detection/scheduling/ng_zone_scheduling.ts</code></a>: <code>provideZoneChangeDetection</code></li><li><a href="https://github.com/angular/angular/blob/main/packages/core/src/render3/after_render/hooks.ts"><code>packages/core/src/render3/after_render/hooks.ts</code></a>: <code>afterNextRender</code> phases</li><li><a href="https://github.com/angular/angular/blob/main/packages/core/primitives/signals/"><code>packages/core/primitives/signals/</code></a>: the signal graph</li></ul>
 <div class="takeaway"><span class="tag">Takeaway for frontend architecture</span>
 <ul>
   <li><b>Implicit global triggers don't scale.</b> Zone.js "just works" but makes performance hard to reason about. Explicit notifications (signals, <code>markForCheck</code>) are more predictable.</li>
@@ -72,9 +76,9 @@ function Template(rf, ctx) {
   <li><b>Migrate incrementally.</b> Angular supports mixing zone-based and signal-based components. Plan dual-mode periods for your own platform migrations.</li>
 </ul></div>
 
-<div class="pager"><a href="vue.html">← Vue 3: reactivity & scheduler</a><a href="solid.html">Solid: fine-grained reactivity →</a></div>
+<div class="pager"><a href="vue.html">← Vue 3: reactivity & scheduler</a><a href="solid.html">Solid 2.0: fine-grained reactivity →</a></div>
 </main>
 </div>
-<script src="../app.js"></script>
+<script src="../app.js?v=3"></script>
 </body>
 </html>
